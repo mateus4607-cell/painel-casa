@@ -142,7 +142,11 @@ const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
     // e o banco diz que está usando mais do que a soma das compras, vale o número do banco
     const temFuturas = compras.some((t) => t.parc && t.data > proxFecha) || Object.keys(gs).some((k) => !jaTem.has(k) && gs[k].some((t) => t.data > proxFecha));
     const usadoBanco = r2(c.saldo - (fechada ? fechada.valor : 0));
-    if (!temFuturas && usadoBanco > aberta.valor + 1) aberta.usadoBanco = usadoBanco; // só avisa; não troca o valor
+    if ((CFG.cartaoPeloBanco || []).includes(c.nome)) { aberta.somaCompras = aberta.valor; aberta.valor = usadoBanco; aberta.peloBanco = true; }
+    else if (!temFuturas && usadoBanco > aberta.valor + 1) aberta.usadoBanco = usadoBanco; // só avisa
+    // valor informado pelo usuário para a fatura aberta: vale até ela fechar, somando compras novas
+    const aj = (CFG.ajustesFatura || []).find((a) => a.cartao === c.nome && a.venc === aberta.venc);
+    if (aj) { aberta.valor = r2(aj.informado + (aberta.valor - aj.calculado)); aberta.ajustado = true; }
   }
   const lim = c.credit ? c.credit.creditLimit : 0;
   const melhorDia = diaFecha ? (diaFecha % 31) + 1 : null;
