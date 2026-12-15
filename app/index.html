@@ -34,8 +34,8 @@ html{background:#101418}
 .row{display:flex;flex-wrap:wrap;gap:24px}
 .mute{color:#9AA3AE;font-size:14px}
 .mute2{color:#5F6670;font-size:14px}
-.pills{display:flex;flex-wrap:wrap;gap:6px;background:#1B222A;padding:6px;border-radius:28px}
-.pills button{min-height:44px;padding:0 18px;border:0;border-radius:22px;font-size:15px;font-weight:600;background:transparent;color:#C9CED6}
+.pills{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;max-width:100%;gap:4px;background:#1B222A;padding:6px;border-radius:28px}
+.pills button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:22px;font-size:15px;font-weight:600;background:transparent;color:#C9CED6}
 .pills button[aria-pressed=true]{background:#F5F3EE;color:#101418}
 .kpis{flex:3 1 560px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
 .kpi{background:#1B222A;border-radius:18px;padding:20px 22px}
