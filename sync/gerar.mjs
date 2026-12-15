@@ -197,6 +197,50 @@ const emprestimos = EMP.map((e) => {
   return { nome: e.nome, valor: r2(-ult.valor), pago: !!pagoMes, prox: pagoMes ? prox : (ult.data.startsWith(MES) ? prox : MES + ult.data.slice(7)), vezes: ps.length };
 }).filter(Boolean);
 
+// ---------- salários (regras 2026: INSS progressivo, IRRF com isenção até R$ 5.000) ----------
+const INSS_FAIXAS = [[1621.00, 0.075], [2902.84, 0.09], [4354.27, 0.12], [8475.55, 0.14]];
+const inss = (b) => { let t = 0, ant = 0; for (const [lim, al] of INSS_FAIXAS) { if (b > ant) t += (Math.min(b, lim) - ant) * al; ant = lim; } return r2(t); };
+const irrf = (b, ins) => {
+  const base = b - Math.max(ins, 607.20);
+  const F = [[2428.80, 0, 0], [2826.65, 0.075, 182.16], [3751.05, 0.15, 394.16], [4664.68, 0.225, 675.49], [Infinity, 0.275, 908.73]];
+  const [, al, ded] = F.find(([lim]) => base <= lim);
+  let ir = Math.max(0, base * al - ded);
+  if (b <= 5000) ir = 0; else if (b <= 7350) ir = Math.max(0, ir - (978.62 - 0.133145 * b));
+  return r2(ir);
+};
+const ehUtil = (d) => d.getDay() !== 0 && d.getDay() !== 6;
+const quintoUtil = (ym) => { const [y, m] = ym.split('-').map(Number); let n = 0; for (let d = 1; d <= 31; d++) { const x = new Date(y, m - 1, d); if (ehUtil(x) && ++n === 5) return ymd(x); } };
+const uteisAntes = (s) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1, d); while (!ehUtil(x)) x.setDate(x.getDate() - 1); return ymd(x); };
+const salarios = (CFG.salarios || []).map((p) => {
+  const vInss = inss(p.bruto), vIr = irrf(p.bruto, vInss);
+  const outros = (p.descontos || []).reduce((a, d) => a + d.valor, 0);
+  const liquido = r2(p.bruto - vInss - vIr - outros);
+  const re = new RegExp(p.re, 'i');
+  const recebidos = tx.filter((t) => t.valor > 0 && t.contaTipo === 'BANK' && re.test(t.desc || '')).sort((a, b) => a.data.localeCompare(b.data));
+  const noMes = r2(recebidos.filter((t) => t.data.startsWith(MES)).reduce((a, t) => a + t.valor, 0));
+  const ad = p.adiantamento ? r2(p.bruto * p.adiantamento.pct) : 0;
+  const prox = [];
+  for (const k of [0, 1]) {
+    const ym = addMes(MES + '-01', k).slice(0, 7);
+    if (p.adiantamento) prox.push({ nome: 'Adiantamento', data: uteisAntes(`${ym}-${String(p.adiantamento.dia).padStart(2, '0')}`), valor: ad });
+    prox.push({ nome: p.adiantamento ? 'Saldo do salário' : 'Salário', data: quintoUtil(ym), valor: r2(liquido - ad) });
+  }
+  // 13º: 1ª parcela até 30/11 (metade do bruto), 2ª até 20/12 (resto, já com INSS e IR)
+  const ano = HOJE.slice(0, 4);
+  if (HOJE <= `${ano}-12-20`) {
+    const ir13 = irrf(p.bruto, vInss);
+    prox.push({ nome: '13º · 2ª parcela', data: uteisAntes(`${ano}-12-20`), valor: r2(p.bruto / 2 - vInss - ir13), estimado: true });
+  }
+  return {
+    quem: p.quem, conta: p.conta, bruto: p.bruto, liquido,
+    descontos: [{ nome: 'INSS', valor: vInss }, { nome: 'Imposto de renda', valor: vIr }, ...(p.descontos || [])],
+    adiantamento: p.adiantamento ? { dia: p.adiantamento.dia, valor: ad } : null,
+    recebidoMes: noMes,
+    ultimos: recebidos.slice(-4).map((t) => ({ data: t.data, valor: t.valor })),
+    prox: prox.filter((x) => x.data >= HOJE).sort((a, b) => a.data.localeCompare(b.data)).slice(0, 4)
+  };
+});
+
 // ---------- vencimentos ----------
 const venc = [
   ...fixos.filter((f) => f.dia).map((f) => ({ nome: f.nome, tipo: 'Custo fixo · ' + f.quem, valor: f.proxValor ?? (f.pago ? f.media : f.valor), data: f.prox, cor: '#2F5BFF', pago: false })),
@@ -210,7 +254,7 @@ const venc = [
 const saldoContas = contas.filter((c) => c.tipo === 'BANK').map((c) => ({ nome: c.nome, cor: c.cor, saldo: c.saldo }));
 
 const DADOS = {
-  atualizado: raw.geradoEm, hoje: HOJE,
+  atualizado: raw.geradoEm, hoje: HOJE, salarios,
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
   feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas
