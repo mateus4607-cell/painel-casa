@@ -20,7 +20,9 @@ const get = async (u) => { const r = await fetch(API + u, { headers: { 'X-API-KE
 const d = new Date(); d.setMonth(d.getMonth() - 6);
 const from = d.toISOString().slice(0, 10);
 const out = { geradoEm: new Date().toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T'), bancos: [] };
+out.emprestimos = [];
 for (const [banco, itemId] of Object.entries(cfg.items)) {
+  try { for (const l of (await get(`/loans?itemId=${itemId}`)).results) out.emprestimos.push({ banco, ...l }); } catch {}
   const accs = (await get(`/accounts?itemId=${itemId}`)).results;
   for (const conta of accs) {
     const transacoes = [];
