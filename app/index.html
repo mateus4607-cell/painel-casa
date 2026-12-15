@@ -287,6 +287,7 @@ function telaCartoes(D) {
       <div class="g" style="font-size:28px">${BRL(c.valor)}</div>
       ${c.fechada ? `<div class="lin"><span>Fechada · vence ${dm(c.fechada.venc)}</span><b>${BRL(c.fechada.valor)}</b></div>` : ''}
       ${c.aberta ? `<div class="lin"><span>Aberta · fecha ${dm(c.aberta.fecha)}, vence ${dm(c.aberta.venc)}</span><b>${BRL(c.aberta.valor)}</b></div>` : ''}
+      ${c.aberta && c.aberta.usadoBanco ? `<div style="font-size:12px;background:rgba(0,0,0,.22);border-radius:8px;padding:5px 8px">⚠ O banco mostra ${BRL(c.aberta.usadoBanco)} usados; algumas compras recentes podem não ter chegado.</div>` : ''}
       <div class="bar" style="background:rgba(255,255,255,.28)"><i style="width:${p}%;background:#fff"></i></div>
       <div style="font-size:12.5px">${BRL(c.usado)} usados de ${BRL(c.limite)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">fecha dia ${c.diaFecha ?? '—'}</span><span class="tag">vence dia ${c.diaVence ?? '—'}</span><span class="tag" style="background:#fff;color:#15181C">melhor compra: ${mel}</span></div>

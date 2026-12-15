@@ -138,6 +138,11 @@ const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
       if (maxN > 0 && maxN < g[0].parc.tot) valor += Math.abs(g[0].valor);
     }
     aberta = { valor: r2(valor), fecha: proxFecha, venc: proxVence };
+    // alguns bancos (Bradescard) param de enviar as compras recentes: se o cartão não tem parcela futura
+    // e o banco diz que está usando mais do que a soma das compras, vale o número do banco
+    const temFuturas = compras.some((t) => t.parc && t.data > proxFecha) || Object.keys(gs).some((k) => !jaTem.has(k) && gs[k].some((t) => t.data > proxFecha));
+    const usadoBanco = r2(c.saldo - (fechada ? fechada.valor : 0));
+    if (!temFuturas && usadoBanco > aberta.valor + 1) aberta.usadoBanco = usadoBanco; // só avisa; não troca o valor
   }
   const lim = c.credit ? c.credit.creditLimit : 0;
   const melhorDia = diaFecha ? (diaFecha % 31) + 1 : null;
@@ -156,11 +161,14 @@ for (const t of tx.filter((t) => t.parc)) {
   const k = [t.conta, t.parc.compra || '', t.parc.tot, Math.round(Math.abs(t.valor)), t.titulo.slice(0, 12)].join('|');
   (grupos[k] = grupos[k] || []).push(t);
 }
-const parcelas = Object.values(grupos).map((g) => {
+const parcelas = Object.values(grupos).filter((g) => !/antecipa/i.test(g[0].desc || '')).map((g) => {
   const posted = g.filter((t) => t.data <= HOJE);
   const fut = g.filter((t) => t.data > HOJE);
   const tot = g[0].parc.tot;
-  const atual = posted.length ? Math.max(...posted.map((t) => t.parc.n)) : Math.min(...fut.map((t) => t.parc.n)) - 1;
+  // parcelas antecipadas aparecem com outra descrição ("ANTECIPACAO PARCELA") — contam como pagas
+  const antecip = tx.filter((t) => t.parc && t.conta === g[0].conta && t.parc.tot === tot && /antecipa/i.test(t.desc || '') && Math.abs(Math.abs(t.valor) - Math.abs(g[0].valor)) < 0.1);
+  const ns = [...posted, ...antecip].map((t) => t.parc.n);
+  const atual = ns.length ? Math.max(...ns) : Math.min(...fut.map((t) => t.parc.n)) - 1;
   const faltam = Math.max(0, tot - atual);
   const mensal = Math.abs(g[0].valor);
   const fim = addMes(HOJE.slice(0, 8) + '01', faltam).slice(0, 7);
