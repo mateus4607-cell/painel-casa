@@ -280,6 +280,10 @@ const venc = [
   ].filter(Boolean)),
   ...emprestimos.map((e) => ({ nome: e.nome, tipo: 'Empréstimo', valor: e.valor, data: e.prox, cor: '#5F6670' }))
 ].filter((v) => v.data >= HOJE).sort((a, b) => a.data.localeCompare(b.data));
+// repete empréstimos/fixos do mês seguinte que caem antes da última conta da lista
+{ const lim = venc.length ? venc[venc.length - 1].data : HOJE;
+  for (const v of [...venc]) if (v.tipo === 'Empréstimo' || v.tipo.startsWith('Custo fixo')) { const n = addMes(v.data, 1); if (n <= lim && !venc.some((x) => x.nome === v.nome && x.data === n)) venc.push({ ...v, data: n, valor: v.tipo.startsWith('Custo fixo') ? (fixos.find((f) => f.nome === v.nome) || {}).media || v.valor : v.valor }); }
+  venc.sort((a, b) => a.data.localeCompare(b.data)); }
 
 // ---------- pagamentos do mês: quanto tem para pagar e quanto falta ----------
 const fimMes = comDia(MES, 31);
