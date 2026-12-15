@@ -9,3 +9,4 @@
 !/sync/cripto.mjs
 !/app/
 /app/dados.js
+!/empresa.enc.json

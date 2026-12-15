@@ -34,6 +34,7 @@ jobs:
       - run: |
           cp app/index.html app/manifest.webmanifest app/sw.js app/icon-*.png site/
           touch site/.nojekyll
+          if [ -f empresa.enc.json ]; then cp empresa.enc.json site/; fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
