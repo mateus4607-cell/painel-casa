@@ -1,0 +1,221 @@
+// Lê dados/pluggy.json e gera app/dados.js (window.DADOS = {...}) para o painel
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+import { fileURLToPath } from 'node:url';
+const BASE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const _c = process.env.FIN_CONFIG || fs.readFileSync(path.join(BASE, 'segredos', 'config.json'), 'utf8');
+const CFG = JSON.parse(_c.slice(_c.indexOf('{')));
+const _s = fs.readFileSync(path.join(BASE, 'dados', 'pluggy.json'), 'utf8');
+const raw = JSON.parse(_s.slice(_s.indexOf('{')));
+const hoje = new Date();
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const HOJE = ymd(hoje);
+const MES = HOJE.slice(0, 7);
+const r2 = (n) => Math.round(n * 100) / 100;
+
+const BANCO = {
+  nubank: { nome: 'Nubank', cor: '#7A0BC0' },
+  mercadopago: { nome: 'Mercado Pago', cor: '#0077A8' },
+  bradescard: { nome: 'Bradesco', cor: '#B0072A' },
+  itau: { nome: 'Itaú', cor: '#EC7000' },
+  inter: { nome: 'Inter', cor: '#D45F00' }
+};
+const CARTAO_NOME = (b, a) => {
+  const n = a.name.toUpperCase();
+  if (n.includes('AMAZON')) return { nome: 'Amazon Bradescard', cor: '#1F3A5F' };
+  if (n.includes('SIGNATURE')) return { nome: 'Bradesco Visa Signature', cor: '#B0072A' };
+  if (b === 'nubank') return { nome: 'Nubank', cor: '#7A0BC0' };
+  if (b === 'inter') return { nome: 'Inter Gold', cor: '#D45F00' };
+  if (b === 'mercadopago') return { nome: 'Mercado Pago', cor: '#0077A8' };
+  if (b === 'itau') return { nome: 'Itaú Visa Platinum', cor: '#EC7000' };
+  return { nome: a.name, cor: '#5F6670' };
+};
+const CAT = {
+  'Groceries': 'Mercado', 'Eating out': 'Restaurante', 'Food delivery': 'iFood e delivery', 'Food and drinks': 'Comida',
+  'Gas stations': 'Combustível', 'Taxi and ride-hailing': 'Uber e táxi', 'Transport': 'Transporte', 'Parking': 'Estacionamento',
+  'Pharmacy': 'Farmácia', 'Health': 'Saúde', 'Shopping': 'Compras', 'Online shopping': 'Compras online', 'Clothing': 'Roupas',
+  'Electronics': 'Eletrônicos', 'Electricity': 'Luz', 'Telecommunications': 'Internet e telefone', 'Water': 'Água', 'Rent': 'Aluguel',
+  'Services': 'Serviços', 'Digital services': 'Assinaturas', 'Video streaming': 'Streaming', 'Music streaming': 'Streaming',
+  'Travel': 'Viagem', 'Airport and airlines': 'Viagem', 'Accomodation': 'Hospedagem', 'Leisure': 'Lazer', 'Sports practice': 'Esporte e lazer',
+  'Gambling': 'Apostas', 'Loans and financing': 'Empréstimos', 'Transfers': 'Pix e transferências', 'Transfer - PIX': 'Pix e transferências', 'Car rental': 'Aluguel de carro', 'Healthcare': 'Saúde',
+  'Gyms and fitness centers': 'Academia', 'Donations': 'Doações', 'Transfer - Foreign Exchange': 'Câmbio', 'Tax on financial operations': 'IOF',
+  'Transfer - Internal': 'Entre minhas contas',
+  'Same person transfer': 'Entre minhas contas', 'Salary': 'Salário', 'Income': 'Entrada', 'Investments': 'Investimentos',
+  'Entrepreneurial activities': 'Negócio', 'Office supplies': 'Material', 'Taxes': 'Impostos', 'Bank fees': 'Tarifas',
+  'Credit card payment': 'Pagamento de fatura', 'Education': 'Educação', 'Pet supplies and vet': 'Pet', 'Vehicle maintenance': 'Carro',
+  'Tolls and in vehicle payment': 'Pedágio', 'Insurance': 'Seguro', 'Houseware': 'Casa', 'Bookstore': 'Livros', 'Gaming': 'Jogos'
+};
+const cat = (c) => CAT[c] || (c ? c : 'Outros');
+
+// Movimentações que são só dinheiro trocando de bolso (não contam como gasto nem entrada)
+const ESPOSA = CFG.esposa ? new RegExp(CFG.esposa, 'i') : null;
+const INTERNO = new RegExp((CFG.titular || 'x^') + '|' + /pagamento de fatura/.source + '|' + /pagamento recebido|banco bradesco s\.?a|banco ibi|nu pagamentos|pagamento efetuado\|banco ibi|resgate|aplica[cç][aã]o/.source, 'i');
+const ehInterno = (t, conta) => t.category === 'Same person transfer' || t.category === 'Credit card payment' || INTERNO.test(t.description || '') ||
+  (conta.type === 'CREDIT' && t.type === 'CREDIT');
+
+const limpa = (s) => {
+  let x = (s || '').split('|').pop().trim();
+  x = x.replace(/^(compra no d[eé]bito( via nupay)?|transfer[eê]ncia (enviada|recebida)( pelo pix)?|pix (enviado|recebido)\s*-?)\s*/i, '').trim() || (s || '').split('|')[0];
+  x = x.replace(/\s+(S\.?A\.?|LTDA\.?|EIRELI|ME)\b.*$/i, '').replace(/\s{2,}/g, ' ');
+  x = x.replace(/\s*\d{1,2}\/\d{1,2}\s*$/, '');
+  return x.toLowerCase().replace(/(^|\s|\*)([a-zà-ú])/g, (m, a, b) => a + b.toUpperCase()).slice(0, 42);
+};
+
+// ---------- normaliza ----------
+const contas = [];
+const tx = [];
+for (const b of raw.bancos) {
+  const a = b.conta;
+  const info = a.type === 'CREDIT' ? CARTAO_NOME(b.banco, a) : BANCO[b.banco];
+  const conta = { id: a.id, banco: b.banco, tipo: a.type, nome: info.nome, cor: info.cor, saldo: a.balance, credit: a.creditData || null, faturas: b.faturas || [] };
+  contas.push(conta);
+  for (const t of b.transacoes || []) {
+    const d = (t.creditCardMetadata && t.creditCardMetadata.purchaseDate && t.creditCardMetadata.installmentNumber > 1 ? t.date : t.date).slice(0, 10);
+    const valor = conta.tipo === 'CREDIT' ? -t.amount : t.amount;
+    tx.push({
+      id: t.id, conta: conta.id, banco: b.banco, contaTipo: conta.tipo, contaNome: conta.nome, cor: conta.cor,
+      data: d, valor: r2(valor), desc: t.description, titulo: limpa(t.description), catRaw: t.category,
+      cat: ESPOSA && ESPOSA.test(t.description || '') && conta.tipo === 'BANK' ? (valor > 0 ? 'Salário da esposa' : 'Para a esposa') : cat(t.category),
+      interno: ehInterno(t, conta), pendente: t.status === 'PENDING', criado: t.createdAt,
+      parc: t.creditCardMetadata && t.creditCardMetadata.totalInstallments > 1 ? { n: t.creditCardMetadata.installmentNumber, tot: t.creditCardMetadata.totalInstallments, compra: (t.creditCardMetadata.purchaseDate || '').slice(0, 10), fatura: t.creditCardMetadata.billPostDate } : null
+    });
+  }
+}
+
+// ---------- mês atual ----------
+const doMes = tx.filter((t) => t.data.startsWith(MES) && t.data <= HOJE && !t.interno);
+const entrou = doMes.filter((t) => t.valor > 0).reduce((s, t) => s + t.valor, 0);
+const saiu = -doMes.filter((t) => t.valor < 0).reduce((s, t) => s + t.valor, 0);
+const mesAnt = (() => { const d = new Date(hoje.getFullYear(), hoje.getMonth() - 1, 1); return ymd(d).slice(0, 7); })();
+const diaHoje = HOJE.slice(8);
+const doAnt = tx.filter((t) => t.data.startsWith(mesAnt) && t.data.slice(8) <= diaHoje && !t.interno);
+const saiuAnt = -doAnt.filter((t) => t.valor < 0).reduce((s, t) => s + t.valor, 0);
+const porCat = {};
+for (const t of doMes) if (t.valor < 0) porCat[t.cat] = (porCat[t.cat] || 0) - t.valor;
+
+// ---------- feed ----------
+const feed = tx.filter((t) => t.data <= HOJE && !(t.parc && t.parc.n > 1))
+  .sort((a, b) => (b.data + (b.criado || '')).localeCompare(a.data + (a.criado || '')))
+  .slice(0, 40)
+  .map((t) => ({
+    titulo: t.titulo, cat: t.cat, valor: t.valor, data: t.data, cor: t.cor, interno: t.interno,
+    resumo: `${t.cat} · ${t.contaTipo === 'CREDIT' ? 'cartão ' + t.contaNome : (/pix/i.test(t.desc) ? 'Pix · ' : 'conta ') + t.contaNome}${t.parc ? ' · ' + t.parc.tot + 'x' : ''}`
+  }));
+
+// ---------- faturas ----------
+const addMes = (s, n) => { const [y, m, d] = s.split('-').map(Number); const x = new Date(y, m - 1 + n, d); return ymd(x); };
+const diaTipico = (arr) => { const d = arr.filter(Boolean).slice(-3).map((s) => +s.slice(8, 10)); if (!d.length) return null; d.sort((a, b) => a - b); return d[Math.floor(d.length / 2)]; };
+const comDia = (ym, dia) => { const [y, m] = ym.split('-').map(Number); const ult = new Date(y, m, 0).getDate(); return `${ym}-${String(Math.min(dia, ult)).padStart(2, '0')}`; };
+const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
+  const fs_ = [...c.faturas].map((f) => ({ venc: f.dueDate.slice(0, 10), fecha: (f.billClosingDate || '').slice(0, 10) || null, total: f.totalAmount }))
+    .sort((a, b) => a.venc.localeCompare(b.venc));
+  const ult = fs_[fs_.length - 1];
+  const diaFecha = diaTipico(fs_.map((f) => f.fecha));
+  const diaVence = diaTipico(fs_.map((f) => f.venc));
+  const compras = tx.filter((t) => t.conta === c.id && t.valor < 0);
+  // fatura fechada ainda a pagar
+  const fechada = ult && ult.venc >= HOJE ? { valor: r2(ult.total), venc: ult.venc, fecha: ult.fecha } : null;
+  // fatura aberta: tudo comprado depois do último fechamento, até o próximo fechamento
+  let aberta = null;
+  if (ult && ult.fecha && diaFecha) {
+    const proxFecha = comDia(addMes(ult.fecha.slice(0, 8) + '01', 1).slice(0, 7), diaFecha);
+    const proxVence = diaVence ? (() => { let v = comDia(proxFecha.slice(0, 7), diaVence); if (v <= proxFecha) v = comDia(addMes(proxFecha.slice(0, 8) + '01', 1).slice(0, 7), diaVence); return v; })() : null;
+    const noPeriodo = compras.filter((t) => t.data > ult.fecha && t.data <= proxFecha);
+    let valor = noPeriodo.reduce((s, t) => s - t.valor, 0);
+    // parcelas de compras antigas que ainda vão cair nesta fatura
+    const gk = (t) => [t.parc.compra || '', t.parc.tot, Math.round(Math.abs(t.valor)), t.titulo.slice(0, 12)].join('|');
+    const jaTem = new Set(noPeriodo.filter((t) => t.parc).map(gk));
+    const gs = {};
+    for (const t of compras.filter((t) => t.parc)) (gs[gk(t)] = gs[gk(t)] || []).push(t);
+    for (const [k, g] of Object.entries(gs)) {
+      if (jaTem.has(k) || !g.some((t) => t.data > proxFecha)) continue;
+      const ate = g.filter((t) => t.data <= ult.fecha);
+      const maxN = ate.length ? Math.max(...ate.map((t) => t.parc.n)) : 0;
+      if (maxN > 0 && maxN < g[0].parc.tot) valor += Math.abs(g[0].valor);
+    }
+    aberta = { valor: r2(valor), fecha: proxFecha, venc: proxVence };
+  }
+  const lim = c.credit ? c.credit.creditLimit : 0;
+  const melhorDia = diaFecha ? (diaFecha % 31) + 1 : null;
+  const prox = fechada || aberta || {};
+  return {
+    id: c.id, nome: c.nome, cor: c.cor, banco: c.banco, limite: lim, usado: r2(c.saldo), minimo: c.credit ? c.credit.minimumPayment : null,
+    fechada, aberta, diaFecha, diaVence, melhorDia,
+    valor: r2((fechada ? fechada.valor : 0) + (aberta ? aberta.valor : 0)), venc: prox.venc || null, estado: fechada ? 'fechada' : 'aberta',
+    historico: fs_.slice(-6)
+  };
+}).filter((c) => c.limite > 0 && (c.usado > 0 || c.valor > 0));
+
+// ---------- parcelas ----------
+const grupos = {};
+for (const t of tx.filter((t) => t.parc)) {
+  const k = [t.conta, t.parc.compra || '', t.parc.tot, Math.round(Math.abs(t.valor)), t.titulo.slice(0, 12)].join('|');
+  (grupos[k] = grupos[k] || []).push(t);
+}
+const parcelas = Object.values(grupos).map((g) => {
+  const posted = g.filter((t) => t.data <= HOJE);
+  const fut = g.filter((t) => t.data > HOJE);
+  const tot = g[0].parc.tot;
+  const atual = posted.length ? Math.max(...posted.map((t) => t.parc.n)) : Math.min(...fut.map((t) => t.parc.n)) - 1;
+  const faltam = Math.max(0, tot - atual);
+  const mensal = Math.abs(g[0].valor);
+  const fim = addMes(HOJE.slice(0, 8) + '01', faltam).slice(0, 7);
+  return { item: g[0].titulo, cartao: g[0].contaNome, cor: g[0].cor, n: atual, tot, faltam, mensal: r2(mensal), restante: r2(mensal * faltam), fim, compra: g[0].parc.compra };
+}).filter((p) => p.faltam > 0).sort((a, b) => b.restante - a.restante);
+
+// ---------- custos fixos ----------
+const FIXOS = CFG.fixos.map((f) => ({ ...f, re: new RegExp(f.re, 'i') }));
+const fixos = FIXOS.map((f) => {
+  const ps = tx.filter((t) => f.re.test(t.desc || '') && t.valor < 0 && t.contaTipo === 'BANK').sort((a, b) => a.data.localeCompare(b.data));
+  const ult = ps[ps.length - 1];
+  const media = ps.slice(-3).reduce((s, t) => s - t.valor, 0) / Math.max(1, ps.slice(-3).length);
+  const dias = ps.slice(-3).map((t) => +t.data.slice(8));
+  const dia = dias.length ? Math.round(dias.reduce((a, b) => a + b, 0) / dias.length) : null;
+  const pagoMes = ps.find((t) => t.data.startsWith(MES));
+  const prox = pagoMes ? addMes(MES + '-' + String(dia).padStart(2, '0'), 1) : MES + '-' + String(dia).padStart(2, '0');
+  if (f.fixo) return { nome: f.nome, quem: f.quem, valor: f.fixo, media: f.fixo, dia, pago: !!pagoMes, pagoEm: pagoMes ? pagoMes.data : null, prox, conta: ult ? ult.contaNome : 'Nubank', vezes: ps.length };
+  const o = { nome: f.nome, quem: f.quem, valor: r2(pagoMes ? -pagoMes.valor : (ult ? -ult.valor : 0)), media: r2(media), dia, pago: !!pagoMes, pagoEm: pagoMes ? pagoMes.data : null, prox, conta: ult ? ult.contaNome : 'Nubank', vezes: ps.length };
+  // conta real que chegou por e-mail (CPFL)
+  const cr = f.nome === 'Luz' && CFG.luz;
+  if (cr && !ps.some((t) => Math.abs(-t.valor - cr.valor) < 0.5 && t.data >= addMes(cr.venc, -1))) {
+    o.chegou = { valor: cr.valor, venc: cr.venc, ref: cr.ref };
+    o.prox = cr.venc; o.proxValor = cr.valor;
+  }
+  return o;
+});
+
+// ---------- empréstimos recorrentes ----------
+const EMP = (CFG.emprestimos || []).map((e) => ({ ...e, re: new RegExp(e.re, 'i') }));
+const emprestimos = EMP.map((e) => {
+  const ps = tx.filter((t) => e.re.test(t.desc || '') && t.valor < 0).sort((a, b) => a.data.localeCompare(b.data));
+  if (ps.length < 2) return null;
+  const ult = ps[ps.length - 1];
+  const pagoMes = ps.find((t) => t.data.startsWith(MES));
+  const prox = addMes(ult.data, 1);
+  return { nome: e.nome, valor: r2(-ult.valor), pago: !!pagoMes, prox: pagoMes ? prox : (ult.data.startsWith(MES) ? prox : MES + ult.data.slice(7)), vezes: ps.length };
+}).filter(Boolean);
+
+// ---------- vencimentos ----------
+const venc = [
+  ...fixos.filter((f) => f.dia).map((f) => ({ nome: f.nome, tipo: 'Custo fixo · ' + f.quem, valor: f.proxValor ?? (f.pago ? f.media : f.valor), data: f.prox, cor: '#2F5BFF', pago: false })),
+  ...cartoes.flatMap((c) => [
+    c.fechada && c.fechada.valor > 0 ? { nome: 'Fatura ' + c.nome, tipo: 'Fatura fechada · a pagar', valor: c.fechada.valor, data: c.fechada.venc, cor: c.cor } : null,
+    c.aberta && c.aberta.valor > 0 && c.aberta.venc ? { nome: 'Fatura ' + c.nome, tipo: `Fatura aberta · fecha dia ${c.diaFecha} · ainda somando`, valor: c.aberta.valor, data: c.aberta.venc, cor: c.cor } : null
+  ].filter(Boolean)),
+  ...emprestimos.map((e) => ({ nome: e.nome, tipo: 'Empréstimo', valor: e.valor, data: e.prox, cor: '#5F6670' }))
+].filter((v) => v.data >= HOJE).sort((a, b) => a.data.localeCompare(b.data));
+
+const saldoContas = contas.filter((c) => c.tipo === 'BANK').map((c) => ({ nome: c.nome, cor: c.cor, saldo: c.saldo }));
+
+const DADOS = {
+  atualizado: raw.geradoEm, hoje: HOJE,
+  mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
+    cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
+  feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas
+};
+fs.mkdirSync(path.join(BASE, 'app'), { recursive: true });
+fs.writeFileSync(path.join(BASE, 'app', 'dados.js'), 'window.DADOS=' + JSON.stringify(DADOS) + ';\n', 'utf8');
+fs.writeFileSync(path.join(BASE, 'dados', 'dados.json'), JSON.stringify(DADOS), 'utf8');
+console.log(`ok: mês ${MES} entrou ${r2(entrou)} saiu ${r2(saiu)} | feed ${feed.length} | cartões ${cartoes.length} | parcelas ${parcelas.length} | vencimentos ${venc.length}`);

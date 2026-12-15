@@ -1,0 +1,41 @@
+name: atualizar
+on:
+  schedule:
+    - cron: '7 */2 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    env:
+      TZ: America/Sao_Paulo
+      PLUGGY_CLIENT_ID: ${{ secrets.PLUGGY_CLIENT_ID }}
+      PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
+      FIN_CONFIG: ${{ secrets.FIN_CONFIG }}
+      APP_SENHA: ${{ secrets.APP_SENHA }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node sync/buscar.mjs
+      - run: node sync/gerar.mjs > /dev/null
+      - run: node sync/cripto.mjs
+      - run: |
+          cp app/index.html app/manifest.webmanifest app/sw.js app/icon-*.png site/
+          touch site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4

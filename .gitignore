@@ -1,0 +1,11 @@
+# Só entra o que está liberado aqui embaixo. Dados, segredos e scripts locais ficam fora.
+/*
+!/.gitignore
+!/.github/
+!/sync/
+/sync/*
+!/sync/buscar.mjs
+!/sync/gerar.mjs
+!/sync/cripto.mjs
+!/app/
+/app/dados.js
