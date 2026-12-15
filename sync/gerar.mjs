@@ -116,7 +116,9 @@ const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
   const diaVence = diaTipico(fs_.map((f) => f.venc));
   const compras = tx.filter((t) => t.conta === c.id && t.valor < 0);
   // fatura fechada ainda a pagar
-  const fechada = ult && ult.venc >= HOJE ? { valor: r2(ult.total), venc: ult.venc, fecha: ult.fecha } : null;
+  let fechada = ult && ult.venc >= HOJE ? { valor: r2(ult.total), venc: ult.venc, fecha: ult.fecha } : null;
+  // já paga antes do vencimento? (pagamentos no cartão depois do fechamento)
+  if (fechada) { const pg = tx.filter((t) => t.conta === c.id && t.valor > 0 && (!fechada.fecha || t.data > fechada.fecha)).reduce((s2, t) => s2 + t.valor, 0); if (pg >= fechada.valor * 0.95) fechada = null; }
   // fatura aberta: tudo comprado depois do último fechamento, até o próximo fechamento
   let aberta = null;
   if (ult && ult.fecha && diaFecha) {

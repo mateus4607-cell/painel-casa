@@ -185,7 +185,7 @@ function telaInicio(D) {
       <div class="kpi"><small>Entrou</small><span class="g" style="color:#4ADE9A">${BRL(m.entrou)}</span><small>${m.qEnt} entradas</small></div>
       <div class="kpi"><small>Saiu</small><span class="g" style="color:#FF7A63">${BRL(m.saiu)}</span><small>${m.qSai} saídas</small></div>
       <button class="kpi" data-ir="cartoes"><small>Faturas</small><span class="g" style="color:#FFD166">${BRL(fatTot)}</span><small>${D.cartoes.length} cartões ›</small></button>
-      <button class="kpi" data-ir="contas"><small>A pagar</small><span class="g">${BRL(D.venc.filter((v) => v.data >= hoje).reduce((s, v) => s + v.valor, 0))}</span><small>${D.venc.filter((v) => v.data >= hoje).length} contas a vencer ›</small></button>
+      ${(() => { const c = ciclo(hoje, D.venc); const it = D.venc.filter((v) => v.data >= hoje && v.data <= c.fim); return `<button class="kpi" data-ir="contas"><small>A pagar no ciclo</small><span class="g">${BRL(it.reduce((s, v) => s + v.valor, 0))}</span><small>até ${dm(c.fim)} · ${it.length} contas ›</small></button>`; })()}
     </div>
     <div class="prog"><div style="display:flex;justify-content:space-between;font-size:13px;color:#9AA3AE;margin-bottom:6px"><span>Do que entrou, já saiu</span><span>${pct.toFixed(0)}%</span></div>
       <div class="track"><i style="width:${pct}%;background:${pct > 90 ? '#FF7A63' : pct > 75 ? '#FFD166' : '#4ADE9A'}"></i></div></div>`;
@@ -201,35 +201,51 @@ function telaInicio(D) {
   return html.join('');
 }
 
+const CICLO_INI = 20, CICLO_FIM = 9; // ciclo do salário: dia 20 até o dia 9 do mês seguinte
+const ymdJs = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function ciclo(hoje, venc) {
+  const [y, m, d] = hoje.split('-').map(Number);
+  // fim do ciclo atual: dia 9 deste mês (se ainda não passou) ou do mês que vem
+  let fim = d <= CICLO_FIM ? new Date(y, m - 1, CICLO_FIM) : new Date(y, m, CICLO_FIM);
+  // se tudo do ciclo já foi pago, pula para o próximo
+  for (let k = 0; k < 2 && !venc.some((v) => v.data >= hoje && v.data <= ymdJs(fim)); k++) fim = new Date(fim.getFullYear(), fim.getMonth() + 1, CICLO_FIM);
+  const ini = new Date(fim.getFullYear(), fim.getMonth() - 1, CICLO_INI);
+  return { ini: ymdJs(ini), fim: ymdJs(fim) };
+}
 function telaContas(D) {
   const hoje = D.hoje;
-  const prox = D.venc.filter((v) => v.data >= hoje);
+  const c = ciclo(hoje, D.venc);
+  const prox = D.venc.filter((v) => v.data >= hoje && v.data <= c.fim);
+  const depois = D.venc.filter((v) => v.data > c.fim);
   const total = prox.reduce((s, v) => s + v.valor, 0);
-  const ate = prox.length ? prox[prox.length - 1].data : hoje;
-  const porMes = {};
-  for (const v of prox) (porMes[v.data.slice(0, 7)] = porMes[v.data.slice(0, 7)] || []).push(v);
-  const meses = Object.entries(porMes);
-  const fatTot = D.cartoes.reduce((s, c) => s + c.valor, 0);
-  const disp = D.saldoContas.reduce((s, c) => s + c.saldo, 0) + (D.guardado || []).reduce((s, g) => s + g.valor, 0);
-  const v7 = prox.filter((v) => diasAte(v.data, hoje) <= 7).reduce((s, v) => s + v.valor, 0);
-  $('topo').innerHTML = `
-    <div class="sub" style="margin-bottom:4px">Contas que ainda vão vencer</div>
-    <h1 class="titulo">A pagar ${BRL(total)}</h1>
-    <div class="frase">${prox.length} contas até ${dm(ate)}</div>
-    <div class="kpis">
-      ${meses.map(([ym, vs]) => `<div class="kpi"><small>Vence em ${MESL[+ym.slice(5) - 1]}</small><span class="g" style="color:#FF7A63">${BRL(vs.reduce((s, v) => s + v.valor, 0))}</span><small>${vs.length} contas</small></div>`).join('')}
-      <div class="kpi"><small>Próximos 7 dias</small><span class="g" style="color:#FFD166">${BRL(v7)}</span><small>${prox.filter((v) => diasAte(v.data, hoje) <= 7).length} contas</small></div>
-      <div class="kpi"><small>Disponível agora</small><span class="g">${BRL(disp)}</span><small>contas + guardado</small></div>
-    </div>`;
-  const listas = meses.map(([ym, vs]) => card('Vence em ' + MESL[+ym.slice(5) - 1], BRL(vs.reduce((s, v) => s + v.valor, 0)), vs.map((v) => linhaVenc(v, hoje)).join(''))).join('');
-  const receber = (D.salarios || []).flatMap((p) => p.prox).filter((x) => x.data >= hoje && x.data <= ate).reduce((s, x) => s + x.valor, 0);
+  const antes = prox.filter((v) => v.data < c.ini);
+  const fatTot = D.cartoes.reduce((s, x) => s + x.valor, 0);
+  const disp = D.saldoContas.reduce((s, x) => s + x.saldo, 0) + (D.guardado || []).reduce((s, g) => s + g.valor, 0);
+  const receb = (D.salarios || []).flatMap((p) => p.prox.map((x) => ({ ...x, quem: p.quem }))).filter((x) => x.data >= hoje && x.data <= c.fim).sort((a, b) => a.data.localeCompare(b.data));
+  const receber = receb.reduce((s, x) => s + x.valor, 0);
   const sobra = disp + receber - total;
+  const faltamDias = diasAte(c.fim, hoje);
+  $('topo').innerHTML = `
+    <div class="sub" style="margin-bottom:4px">Ciclo do salário · ${dm(c.ini)} a ${dm(c.fim)}</div>
+    <h1 class="titulo">A pagar ${BRL(total)}</h1>
+    <div class="frase">${prox.length} contas neste ciclo · termina em ${faltamDias} dias</div>
+    <div class="kpis">
+      <div class="kpi"><small>Vai entrar no ciclo</small><span class="g" style="color:#4ADE9A">${BRL(receber)}</span><small>salários e 13º</small></div>
+      <div class="kpi"><small>${sobra >= 0 ? 'Sobra no fim do ciclo' : 'Falta no fim do ciclo'}</small><span class="g" style="color:${sobra >= 0 ? '#4ADE9A' : '#FF7A63'}">${BRL(Math.abs(sobra))}</span><small>contando o disponível</small></div>
+      <div class="kpi"><small>Disponível agora</small><span class="g">${BRL(disp)}</span><small>contas + guardado</small></div>
+      <div class="kpi"><small>Próximo ciclo</small><span class="g" style="color:#FFD166">${BRL(depois.reduce((s, v) => s + v.valor, 0))}</span><small>já previsto até agora</small></div>
+    </div>`;
+  const listaCiclo = prox.map((v) => linhaVenc(v, hoje)).join('');
   const vaiDar = `<div style="display:flex;flex-direction:column;gap:6px;font-size:15px">
       <div style="display:flex;justify-content:space-between"><span class="mute">Disponível agora</span><span class="r">${BRL(disp)}</span></div>
-      <div style="display:flex;justify-content:space-between"><span class="mute">+ Vai cair até ${dm(ate)}</span><span class="r" style="color:#1E9E62">+ ${BRL(receber)}</span></div>
-      <div style="display:flex;justify-content:space-between"><span class="mute">− A pagar até ${dm(ate)}</span><span class="r" style="color:#C2412D">− ${BRL(total)}</span></div>
+      ${receb.map((x) => `<div style="display:flex;justify-content:space-between"><span class="mute">+ ${dm(x.data)} ${esc(x.nome)} (${esc(x.quem)})${x.estimado ? '*' : ''}</span><span class="r" style="color:#1E9E62">+ ${BRL(x.valor)}</span></div>`).join('')}
+      <div style="display:flex;justify-content:space-between"><span class="mute">− Contas do ciclo</span><span class="r" style="color:#C2412D">− ${BRL(total)}</span></div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid #DDD8CF;padding-top:8px" class="g"><span style="font-size:17px">${sobra >= 0 ? 'Sobra' : 'Faltaria'}</span><span style="font-size:22px;color:${sobra >= 0 ? '#1E9E62' : '#C2412D'}">${BRL(Math.abs(sobra))}</span></div>
-      <span class="mute">Conta salários e 13º previstos (estimados).</span></div>`;
+      <span class="mute">* 13º estimado. Não conta gastos novos até o fim do ciclo.</span></div>`;
+  const listas = card('Contas do ciclo', BRL(total), listaCiclo || '<p class="mute">Tudo pago neste ciclo. 🎉</p>')
+    + (antes.length ? '' : '')
+    + card('Vai dar?', '', vaiDar)
+    + (depois.length ? card('Próximo ciclo', BRL(depois.reduce((s, v) => s + v.valor, 0)), depois.map((v) => linhaVenc(v, hoje)).join('') + '<p class="mute" style="margin:8px 0 0">Faturas abertas ainda vão crescer até fechar.</p>') : '');
   // faturas por cartão
   const fat = D.cartoes.map((c) => `<div class="li"><span class="dot" style="background:${c.cor};width:12px;height:12px;border-radius:6px"></span>
       <div class="tx"><b>${esc(c.nome)}</b><small style="white-space:normal">${c.fechada ? 'fechada ' + BRL(c.fechada.valor) + ' · vence ' + dm(c.fechada.venc) : ''}${c.fechada && c.aberta ? ' + ' : ''}${c.aberta ? 'aberta ' + BRL(c.aberta.valor) + ' · vence ' + dm(c.aberta.venc) : ''}</small></div>
@@ -252,7 +268,6 @@ function telaContas(D) {
       <div class="tx"><b>${esc(f.nome)} <span class="mute" style="font-weight:400">· ${esc(f.quem)}</span></b><small>${f.chegou ? `✉ conta de ${f.chegou.ref.slice(0, 2)}/${f.chegou.ref.slice(5)} chegou · vence ${dm(f.chegou.venc)}` : f.pago ? '✓ pago em ' + dm(f.pagoEm) : 'costuma sair dia ' + f.dia}</small></div>
       <div class="vv"><b>${BRL(f.proxValor ?? f.valor)}</b></div></div>`).join('');
   return listas
-    + card('Vai dar?', '', vaiDar)
     + card('Faturas por cartão', '', fat)
     + card('Empréstimos', '', emp || '<p class="mute">Nenhum empréstimo encontrado.</p>')
     + card('Custos fixos', BRL(fixTot) + '/mês', fixos);
