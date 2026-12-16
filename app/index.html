@@ -366,7 +366,8 @@ function telaEmpresa(D) {
   }
   const fiado = new Set(COB.lanc.filter((l) => l.mov).map((l) => l.mov));
   for (const t of EMP.movs) t.cat = fiado.has(movChave(t)) ? 'Fiado recebido' : catEmp(t, D.titular);
-  const movs = [...EMP.movs].sort((a, b) => b.data.localeCompare(a.data));
+  const extratoAte = EMP.movs.reduce((m, t) => t.data > m ? t.data : m, '');
+  const movs = [...EMP.movs, ...cobAnotados()].sort((a, b) => b.data.localeCompare(a.data));
   const ult = movs[0].data.slice(0, 7);
   const mes = movs.filter((t) => t.data.startsWith(ult));
   const ent = mes.filter((t) => t.valor > 0).reduce((s, t) => s + t.valor, 0);
@@ -376,7 +377,7 @@ function telaEmpresa(D) {
   const [yy, mm] = ult.split('-').map(Number);
   $('topo').innerHTML = `
     <h1 class="titulo">${ent - sai >= 0 ? 'Sobrou ' + BRL(ent - sai) : 'Faltou ' + BRL(sai - ent)}</h1>
-    <div class="frase">na empresa em ${MESL[mm - 1]} de ${yy} · extrato até ${dm(movs[0].data)}</div>
+    <div class="frase">na empresa em ${MESL[mm - 1]} de ${yy} · extrato até ${dm(extratoAte)}</div>
     <div class="kpis">
       <div class="kpi"><small>Entrou</small><span class="g" style="color:#4ADE9A">${BRL(ent)}</span><small>${mes.filter((t) => t.valor > 0).length} entradas</small></div>
       <div class="kpi"><small>Saiu</small><span class="g" style="color:#FF7A63">${BRL(sai)}</span><small>${mes.filter((t) => t.valor < 0).length} saídas</small></div>
@@ -388,7 +389,7 @@ function telaEmpresa(D) {
   const cats = Object.entries(porCat).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const cmx = Math.max(...cats.map((c) => Math.abs(c[1])), 1);
   const catsH = cats.map(([c, v]) => `<div style="padding:7px 0"><div style="display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:4px"><span>${esc(c)}</span><span class="r" style="color:${v > 0 ? '#1E9E62' : '#15181C'}">${v > 0 ? '+ ' : '− '}${BRL(Math.abs(v))}</span></div><div class="bar"><i style="width:${Math.abs(v) / cmx * 100}%;background:${v > 0 ? '#4ADE9A' : '#FF7A63'}"></i></div></div>`).join('');
-  const lista = movs.slice(0, 40).map((t) => linhaMov({ ...t, titulo: nomeEmp(t.desc), resumo: t.cat }, hoje, false)).join('');
+  const lista = movs.slice(0, 40).map((t) => linhaMov({ ...t, titulo: t.virtual ? t.desc : nomeEmp(t.desc), resumo: t.virtual ? t.resumo : t.cat }, hoje, false)).join('');
   return card('Por tipo', MESL[mm - 1], catsH)
     + card('Movimentações', movs.length + ' no total', lista)
     + `<button class="btn" data-acao="importar">Importar extrato novo</button>
@@ -503,7 +504,7 @@ try { COB = JSON.parse(localStorage.getItem(COBK) || 'null'); } catch (e) {}
 if (!COB || !Array.isArray(COB.lanc)) COB = cobVazio();
 let cobMudou = false;
 try { cobMudou = localStorage.getItem(COBPEND) === '1'; } catch (e) {}
-const cs = { tela: 'lista', aba: 'clientes', cli: null, marca: 'Todas', novo: false, confirma: null, estado: '', tipo: 'pegou' };
+const cs = { tela: 'lista', aba: 'clientes', cli: null, marca: 'Todas', novo: false, confirma: null, estado: '', tipo: 'pegou', forma: 'pix' };
 
 // junta duas cópias (deste celular e da nuvem): vale a versão mais nova de cada item; apagado só some se for mais novo que o item
 function mesclar(a, b) {
@@ -620,21 +621,34 @@ function clienteDoPix(nome) {
 function aplicarPix() {
   if (!EMP || !EMP.movs || !COB.clientes.length) return false;
   const usados = new Set(COB.lanc.filter((l) => l.mov).map((l) => l.mov)), ign = new Set(COB.ignorados || []);
-  const novos = [];
+  const novos = [], ligar = new Map();
   for (const m of [...EMP.movs].sort((a, b) => a.data.localeCompare(b.data))) {
     if (m.valor <= 0 || !/^pix recebido/i.test(m.desc || '')) continue;
     const k = movChave(m); if (usados.has(k) || ign.has(k)) continue;
     const c = clienteDoPix(nomeEmp(m.desc)); if (!c) continue;
+    const man = pagoParecido(c.id, m.valor, m.data, (l) => !l.mov && !ligar.has(l.id));
+    if (man) { ligar.set(man.id, k); continue; } // a Isa já tinha anotado: só confirma
     const pegou = COB.lanc.some((l) => l.cli === c.id && l.tipo === 'pegou' && l.data <= m.data);
     if (!pegou) continue;
     novos.push({ id: 'pix-' + k.replace(/[^\w-]/g, '').slice(0, 60), cli: c.id, prod: null, nome: 'por Pix', marca: null, tipo: 'pagou', qtd: 1, preco: m.valor, data: m.data, obs: 'automático, pelo extrato do Inter', mov: k, ts: Date.now() });
   }
-  if (!novos.length) return false;
-  COB = { ...COB, lanc: COB.lanc.concat(novos), atualizado: Date.now() };
+  if (!novos.length && !ligar.size) return false;
+  COB = { ...COB, lanc: COB.lanc.map((l) => ligar.has(l.id) ? { ...l, mov: ligar.get(l.id), ts: Date.now() } : l).concat(novos), atualizado: Date.now() };
   cobMudou = true; guardarCob(); clearTimeout(cobTimer); cobTimer = setTimeout(cobSincronizar, 1500);
-  setTimeout(() => cobAviso(novos.length === 1 ? 'Pix de ' + nomeEmp(EMP.movs.find((m) => movChave(m) === novos[0].mov).desc) + ' baixado na cobrança' : novos.length + ' Pix baixados na cobrança'), 300);
+  if (novos.length) setTimeout(() => cobAviso(novos.length === 1 ? 'Pix de ' + nomeEmp(EMP.movs.find((m) => movChave(m) === novos[0].mov).desc) + ' baixado na cobrança' : novos.length + ' Pix baixados na cobrança'), 300);
   return true;
 }
+// "pagou" anotado na cobrança que ainda não apareceu no extrato (ou foi em dinheiro) → entrada da empresa
+function cobAnotados() {
+  return COB.lanc.filter((l) => l.tipo === 'pagou' && !l.mov).map((l) => {
+    const c = COB.clientes.find((x) => x.id === l.cli);
+    return { virtual: true, id: 'cob-' + l.id, data: l.data, valor: Math.round(l.qtd * l.preco * 100) / 100, desc: c ? c.nome : 'Cliente', cat: 'Fiado recebido',
+      resumo: l.forma === 'dinheiro' ? 'Fiado em dinheiro · anotado na cobrança' : 'Fiado por Pix · anotado na cobrança' };
+  });
+}
+// procura um Pix "pagou" já anotado à mão que bate com este valor e data (até 5 dias)
+const pagoParecido = (cliId, valor, data, filtro) => COB.lanc.find((l) => l.cli === cliId && l.tipo === 'pagou' && l.forma !== 'dinheiro' && filtro(l)
+  && Math.abs(l.qtd * l.preco - valor) < 0.01 && Math.abs(diasAte(l.data, data)) <= 5);
 const fiadoAReceber = () => COB.clientes.reduce((s, c) => { const f = resumoCli(c.id).faltaV; return s + (f > 0.005 ? f : 0); }, 0);
 
 const MCOR = { Mabel: ['#F6E3D9', '#8A3B21'], Sublime: ['#DDF3E7', '#0F3B33'] };
@@ -708,7 +722,7 @@ function cobCliente(c) {
   const hist = COB.lanc.filter((l) => l.cli === c.id).sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.ts || 0) - (a.ts || 0)).map((l) => {
     const p = COB.produtos.find((x) => x.id === l.prod), nm = l.prod ? (p ? p.nome : l.nome) : l.nome;
     return `<div class="li"><div class="dbox" style="background:#F4F2EE"><div class="g" style="font-size:16px">${dm(l.data)}</div></div>
-      <div class="tx"><b>${l.tipo === 'pegou' ? 'Pegou ' : 'Pagou '}${l.prod ? l.qtd + ' · ' : ''}${esc(nm)}</b><small>${l.prod ? l.qtd + ' × ' + BRL(l.preco) : ''}${l.obs ? (l.prod ? ' · ' : '') + esc(l.obs) : ''}</small></div>
+      <div class="tx"><b>${l.tipo === 'pegou' ? 'Pegou ' : 'Pagou '}${l.prod ? l.qtd + ' · ' : ''}${esc(nm)}</b><small>${l.prod ? l.qtd + ' × ' + BRL(l.preco) : ''}${l.prod && l.forma ? ' · ' + (l.forma === 'dinheiro' ? 'dinheiro' : 'Pix') : ''}${l.prod && l.mov ? ' · ✓ no extrato' : ''}${l.obs ? (l.prod ? ' · ' : '') + esc(l.obs) : ''}</small></div>
       <div class="vv"><b style="color:${l.tipo === 'pegou' ? '#A3240F' : '#1E9E62'}">${l.tipo === 'pegou' ? '' : '− '}${BRL(l.qtd * l.preco)}</b></div>
       <button data-c="dellanc" data-id="${l.id}" aria-label="Apagar lançamento" style="border:0;background:none;width:40px;height:40px;font-size:22px;color:#5F6670">×</button></div>`;
   }).join('');
@@ -752,6 +766,7 @@ function cobLanc(c) {
         <input class="cin" id="fqtd" inputmode="numeric" value="1" aria-label="Quantidade" style="flex:1;text-align:center;font-size:26px;font-weight:700;height:56px">
         <button class="btn sec" data-c="qtd" data-id="1" aria-label="Mais um" style="width:60px;font-size:26px">+</button>
       </div>
+      ${pg ? `<div><span class="mute" style="font-weight:600">Como pagou?</span><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px">${[['pix', 'Pix'], ['dinheiro', 'Dinheiro']].map(([k, n]) => `<button class="btn ${cs.forma === k ? '' : 'sec'}" data-c="forma" data-id="${k}" style="${cs.forma === k ? 'background:#0F3B33' : 'color:#0F3B33'}">${n}</button>`).join('')}</div></div>` : ''}
       ${pg ? '<button class="btn sec" id="ftudo" data-c="tudo" style="border-style:dashed;color:#0F3B33"></button>' : ''}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <label class="mute" style="font-weight:600">Preço por unidade<input class="cin" id="fpreco" inputmode="decimal" style="width:100%;margin-top:4px"></label>
@@ -803,8 +818,9 @@ function cobAcao(acao, id, el) {
   }
   if (acao === 'abrir') { cs.tela = 'cliente'; cs.cli = id; cs.confirma = null; render(); window.scrollTo(0, 0); return; }
   if (acao === 'voltar') { cs.tela = 'lista'; cs.confirma = null; render(); window.scrollTo(0, 0); return; }
-  if (acao === 'lanc') { cs.tela = 'lanc'; cs.tipo = id; render(); contaForm(true); window.scrollTo(0, 0); return; }
+  if (acao === 'lanc') { cs.tela = 'lanc'; cs.tipo = id; cs.forma = 'pix'; render(); contaForm(true); window.scrollTo(0, 0); return; }
   if (acao === 'cancelar') { cs.tela = 'cliente'; render(); window.scrollTo(0, 0); return; }
+  if (acao === 'forma') { const q = $('fqtd').value, pr = $('fpreco').value, sel = document.querySelector('input[name=cprod]:checked'); cs.forma = id; render(); $('fqtd').value = q; if (sel) document.querySelector(`input[name=cprod][value="${sel.value}"]`).checked = true; $('fpreco').value = pr; contaForm(); return; }
   if (acao === 'tipo') { const q = $('fqtd').value; cs.tipo = id; render(); $('fqtd').value = q; contaForm(true); return; }
   if (acao === 'qtd') { $('fqtd').value = Math.max(1, Math.round(numBR($('fqtd').value)) + Number(id)); contaForm(); return; }
   if (acao === 'tudo') { $('fqtd').value = el.dataset.n; contaForm(); return; }
@@ -813,7 +829,11 @@ function cobAcao(acao, id, el) {
     const qtd = Math.round(numBR($('fqtd').value)), preco = numBR($('fpreco').value);
     if (!p) { cobAviso('Escolha o produto'); return; }
     if (qtd < 1) { cobAviso('Coloque a quantidade'); return; }
-    const l = { id: uid(), cli: cs.cli, prod: p.id, nome: p.nome, marca: p.marca, tipo: cs.tipo, qtd, preco, data: $('fdata').value || hojeStr(), obs: $('fobs').value.trim(), ts: agora };
+    if (cs.tipo === 'pagou' && cs.forma === 'pix') {
+      const ja = pagoParecido(cs.cli, qtd * preco, $('fdata').value || hojeStr(), (l) => !l.prod);
+      if (ja) { cs.tela = 'cliente'; render(); cobAviso('Esse Pix já foi baixado sozinho pelo extrato em ' + dm(ja.data) + '. Não lancei de novo.'); window.scrollTo(0, 0); return; }
+    }
+    const l = { id: uid(), cli: cs.cli, prod: p.id, nome: p.nome, marca: p.marca, tipo: cs.tipo, forma: cs.tipo === 'pagou' ? cs.forma : undefined, qtd, preco, data: $('fdata').value || hojeStr(), obs: $('fobs').value.trim(), ts: agora };
     cs.tela = 'cliente';
     salvarCob({ ...COB, lanc: COB.lanc.concat([l]) }, (cs.tipo === 'pagou' ? 'Pagamento salvo: ' : 'Salvo: ') + qtd + ' × ' + p.nome, true); window.scrollTo(0, 0); return;
   }
