@@ -334,6 +334,11 @@ function telaGastos(D) {
 }
 
 // ---------- empresa (extrato do Inter importado) ----------
+const nomeEmp = (d) => {
+  const m = String(d || '').match(/^pix (recebido|enviado):?\s*"?(?:cp\s*:\s*)?(?:[\d.\-/]+\s*-\s*)?([^"]+)"?/i);
+  const n = (m ? m[2] : String(d || '')).replace(/^\d{6,}\s+/, '').trim();
+  return n.toLowerCase().replace(/(^|\s)(\S)/g, (x, a, b) => a + b.toUpperCase()).replace(/\b(De|Da|Do|Dos|Das|E)\b/g, (x) => x.toLowerCase());
+};
 const catEmp = (t, titular) => {
   const d = t.desc || '';
   const D = window.DADOS || {};
@@ -379,7 +384,7 @@ function telaEmpresa(D) {
   const cats = Object.entries(porCat).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   const cmx = Math.max(...cats.map((c) => Math.abs(c[1])), 1);
   const catsH = cats.map(([c, v]) => `<div style="padding:7px 0"><div style="display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:4px"><span>${esc(c)}</span><span class="r" style="color:${v > 0 ? '#1E9E62' : '#15181C'}">${v > 0 ? '+ ' : '− '}${BRL(Math.abs(v))}</span></div><div class="bar"><i style="width:${Math.abs(v) / cmx * 100}%;background:${v > 0 ? '#4ADE9A' : '#FF7A63'}"></i></div></div>`).join('');
-  const lista = movs.slice(0, 40).map((t) => linhaMov({ ...t, titulo: t.desc, resumo: t.cat }, hoje, false)).join('');
+  const lista = movs.slice(0, 40).map((t) => linhaMov({ ...t, titulo: nomeEmp(t.desc), resumo: t.cat }, hoje, false)).join('');
   return card('Por tipo', MESL[mm - 1], catsH)
     + card('Movimentações', movs.length + ' no total', lista)
     + `<button class="btn" data-acao="importar">Importar extrato novo</button>
