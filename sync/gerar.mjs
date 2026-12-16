@@ -336,7 +336,7 @@ const saldoContas = contas.filter((c) => c.tipo === 'BANK').map((c) => ({ nome: 
 
 const DADOS = {
   atualizado: raw.geradoEm, hoje: HOJE, salarios,
-  titular: CFG.titular || null,
+  titular: CFG.titular || null, esposa: CFG.esposa || null,
   sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken } : null,
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },

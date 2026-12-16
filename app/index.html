@@ -336,9 +336,12 @@ function telaGastos(D) {
 // ---------- empresa (extrato do Inter importado) ----------
 const catEmp = (t, titular) => {
   const d = t.desc || '';
-  if (t.valor > 0) return /ifood/i.test(d) ? 'Repasse iFood' : /stone|cielo|getnet|pagseguro|pagbank|sumup|infinitepay|\bton\b|rede\b|maquin|cart[aã]o/i.test(d) ? 'Maquininha' : /pix/i.test(d) ? 'Pix recebido' : 'Outras entradas';
-  if (titular && new RegExp(titular, 'i').test(d)) return 'Retirada para o casal';
-  return /\bdas\b|simples nacional|receita federal|mei/i.test(d) ? 'Imposto (DAS)' : /tarifa|taxa|anuidade/i.test(d) ? 'Tarifas' : /boleto|pagamento/i.test(d) ? 'Boletos' : /pix/i.test(d) ? 'Pix enviado' : 'Outras saídas';
+  const D = window.DADOS || {};
+  const casal = [titular || D.titular, D.esposa].filter(Boolean).map((n) => n.split(/\s+/)[0]);
+  const doCasal = casal.length && new RegExp('\\b(' + casal.join('|') + ')\\b', 'i').test(d);
+  if (t.valor > 0) return doCasal ? 'Dinheiro do casal' : /ifood/i.test(d) ? 'Repasse iFood' : /stone|cielo|getnet|pagseguro|pagbank|sumup|infinitepay|\bton\b|rede\b|maquin|cart[aã]o/i.test(d) ? 'Maquininha' : /pix/i.test(d) ? 'Vendas por Pix' : 'Outras entradas';
+  if (doCasal) return 'Retirada para o casal';
+  return /\bdas\b|simples nacional|receita federal|\bmei\b/i.test(d) ? 'Imposto (DAS)' : /tarifa|taxa|anuidade/i.test(d) ? 'Tarifas' : /boleto|pagamento/i.test(d) ? 'Boletos' : /pix/i.test(d) ? 'Compras e fornecedores' : 'Outras saídas';
 };
 function telaEmpresa(D) {
   const hoje = (D && D.hoje) || new Date().toISOString().slice(0, 10);
@@ -470,7 +473,7 @@ function empresaDosDados() {
   if (!e || !e.movs || !e.movs.length) return;
   if (EMP && EMP.atualizado >= e.atualizado) return;
   const tit = window.DADOS.titular;
-  EMP = { ...e, movs: e.movs.map((m) => ({ ...m, cat: m.cat || catEmp(m, tit) })), nuvem: true };
+  EMP = { ...e, movs: e.movs.map((m) => ({ ...m, cat: catEmp(m, tit) })), nuvem: true };
   try { localStorage.setItem('fin.empresa', JSON.stringify(EMP)); } catch (x) {}
 }
 function render() {
