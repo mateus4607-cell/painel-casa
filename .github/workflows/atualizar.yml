@@ -23,6 +23,7 @@ jobs:
       PLUGGY_CLIENT_SECRET: ${{ secrets.PLUGGY_CLIENT_SECRET }}
       FIN_CONFIG: ${{ secrets.FIN_CONFIG }}
       APP_SENHA: ${{ secrets.APP_SENHA }}
+      EMPRESA_DADOS: ${{ secrets.EMPRESA_DADOS }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

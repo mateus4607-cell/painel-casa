@@ -325,6 +325,13 @@ const totPag = itensPag.reduce((s2, i) => s2 + i.valor, 0), jaPago = itensPag.fi
 const aReceber = salarios.flatMap((p) => p.prox).filter((x) => x.data <= fimMes).reduce((s2, x) => s2 + x.valor, 0);
 const pagamentos = { mes: MES, itens: itensPag, total: r2(totPag), pago: r2(jaPago), falta: r2(totPag - jaPago), aReceber: r2(aReceber) };
 
+// extrato da empresa (Inter PJ, importado pelo PC): env EMPRESA_DADOS (gzip+base64) ou segredos/empresa.json
+let empresa = null;
+try {
+  if (process.env.EMPRESA_DADOS) empresa = JSON.parse((await import('node:zlib')).gunzipSync(Buffer.from(process.env.EMPRESA_DADOS.trim(), 'base64')).toString('utf8'));
+  else { const f = path.join(BASE, 'segredos', 'empresa.json'); if (fs.existsSync(f)) empresa = JSON.parse(fs.readFileSync(f, 'utf8')); }
+} catch (e) { console.error('empresa: ' + e.message); }
+
 const saldoContas = contas.filter((c) => c.tipo === 'BANK').map((c) => ({ nome: c.nome, cor: c.cor, saldo: c.saldo }));
 
 const DADOS = {
@@ -333,7 +340,7 @@ const DADOS = {
   sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken } : null,
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
-  feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos
+  feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa
 };
 fs.mkdirSync(path.join(BASE, 'app'), { recursive: true });
 fs.writeFileSync(path.join(BASE, 'app', 'dados.js'), 'window.DADOS=' + JSON.stringify(DADOS) + ';\n', 'utf8');

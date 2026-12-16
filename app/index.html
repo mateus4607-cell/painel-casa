@@ -464,8 +464,18 @@ async function carregarEmpresa() {
 
 // ---------- montagem ----------
 const TELAS = { inicio: telaInicio, contas: telaContas, cartoes: telaCartoes, salarios: telaSalarios, gastos: telaGastos };
+// extrato da empresa que vem junto com os dados (importado pelo PC)
+function empresaDosDados() {
+  const e = window.DADOS && window.DADOS.empresa;
+  if (!e || !e.movs || !e.movs.length) return;
+  if (EMP && EMP.atualizado >= e.atualizado) return;
+  const tit = window.DADOS.titular;
+  EMP = { ...e, movs: e.movs.map((m) => ({ ...m, cat: m.cat || catEmp(m, tit) })), nuvem: true };
+  try { localStorage.setItem('fin.empresa', JSON.stringify(EMP)); } catch (x) {}
+}
 function render() {
   const D = window.DADOS; if (!D) return;
+  empresaDosDados();
   document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st.view));
   document.querySelectorAll('#tabbar button').forEach((b) => { if (b.dataset.t === st.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('tabbar').style.display = st.view === 'empresa' ? 'none' : '';
