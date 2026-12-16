@@ -85,6 +85,8 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
 /* empresa */
 .btn{min-height:48px;padding:0 18px;border-radius:14px;border:0;background:#15181C;color:#fff;font-weight:700;font-size:16px;width:100%}
 .btn.sec{background:#fff;color:#15181C;border:1px solid #D5D0C6}
+.cin{min-height:48px;padding:0 14px;border-radius:12px;border:1px solid #D5D0C6;background:#fff;font:inherit;font-size:16px;color:#15181C}
+.cin:focus-visible{outline:3px solid #2F5BFF;outline-offset:1px}
 .passos{margin:8px 0 0;padding-left:20px;color:#3A4048;font-size:14.5px}
 .passos li{margin:4px 0}
 /* senha */
@@ -111,7 +113,7 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
   <div class="bar1">
     <span class="sub" id="sub">Finanças da casa</span>
     <div class="seg" id="views" role="group" aria-label="Visão">
-      <button data-v="casal">Casal</button><button data-v="empresa">Empresa</button>
+      <button data-v="casal">Casal</button><button data-v="empresa">Empresa</button><button data-v="cobranca">Cobrança</button>
     </div>
   </div>
   <div id="topo"><h1 class="titulo">Carregando…</h1></div>
@@ -136,10 +138,10 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 const MESL = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const CATCOR = { 'Mercado': '#FDE68A', 'Restaurante': '#FDBA74', 'iFood e delivery': '#FDBA74', 'Combustível': '#7DD3FC', 'Uber e táxi': '#7DD3FC', 'Compras': '#F9A8D4', 'Compras online': '#F9A8D4', 'Roupas': '#F9A8D4', 'Assinaturas': '#C4B5FD', 'Pix e transferências': '#A5B4FC', 'Salário': '#4ADE9A', 'Salário da esposa': '#4ADE9A', 'Luz': '#FCD34D', 'Internet e telefone': '#C4B5FD', 'Farmácia': '#86EFAC', 'Saúde': '#86EFAC',
-  'Repasse iFood': '#FDBA74', 'Pix recebido': '#4ADE9A', 'Maquininha': '#7DD3FC', 'Imposto (DAS)': '#FCA5A5', 'Retirada para o casal': '#C4B5FD', 'Tarifas': '#D1D5DB', 'Boletos': '#FDE68A', 'Pix enviado': '#A5B4FC' };
+  'Repasse iFood': '#FDBA74', 'Pix recebido': '#4ADE9A', 'Vendas por Pix': '#4ADE9A', 'Fiado recebido': '#FFD166', 'Compras e fornecedores': '#A5B4FC', 'Dinheiro do casal': '#C4B5FD', 'Maquininha': '#7DD3FC', 'Imposto (DAS)': '#FCA5A5', 'Retirada para o casal': '#C4B5FD', 'Tarifas': '#D1D5DB', 'Boletos': '#FDE68A', 'Pix enviado': '#A5B4FC' };
 const FCOR = { 'Aluguel': '#2F5BFF', 'Luz': '#E8A317', 'Água': '#18A6C9', 'Internet': '#7A5AF8' };
 const st = { view: 'casal', tab: 'inicio', open: null };
-try { st.view = localStorage.getItem('fin.view') === 'empresa' ? 'empresa' : 'casal'; st.tab = localStorage.getItem('fin.tab') || 'inicio'; } catch (e) {}
+try { st.view = ['empresa', 'cobranca'].includes(localStorage.getItem('fin.view')) ? localStorage.getItem('fin.view') : 'casal'; st.tab = localStorage.getItem('fin.tab') || 'inicio'; } catch (e) {}
 let vistos = new Set();
 try { vistos = new Set(JSON.parse(localStorage.getItem('fin.vistos') || '[]')); } catch (e) {}
 let EMP = null; // extrato da empresa
@@ -362,6 +364,8 @@ function telaEmpresa(D) {
       <div style="margin-top:14px"><button class="btn" data-acao="importar">Importar extrato</button></div>
       <p class="mute" style="margin:10px 0 0">Depois, basta importar de novo de vez em quando: o app junta tudo e ignora o que já tinha.</p>`);
   }
+  const fiado = new Set(COB.lanc.filter((l) => l.mov).map((l) => l.mov));
+  for (const t of EMP.movs) t.cat = fiado.has(movChave(t)) ? 'Fiado recebido' : catEmp(t, D.titular);
   const movs = [...EMP.movs].sort((a, b) => b.data.localeCompare(a.data));
   const ult = movs[0].data.slice(0, 7);
   const mes = movs.filter((t) => t.data.startsWith(ult));
@@ -376,7 +380,7 @@ function telaEmpresa(D) {
     <div class="kpis">
       <div class="kpi"><small>Entrou</small><span class="g" style="color:#4ADE9A">${BRL(ent)}</span><small>${mes.filter((t) => t.valor > 0).length} entradas</small></div>
       <div class="kpi"><small>Saiu</small><span class="g" style="color:#FF7A63">${BRL(sai)}</span><small>${mes.filter((t) => t.valor < 0).length} saídas</small></div>
-      <div class="kpi"><small>Repasses iFood</small><span class="g" style="color:#FFD166">${BRL(ifood)}</span><small>no mês</small></div>
+      <button class="kpi" data-v2="cobranca"><small>Fiado a receber</small><span class="g" style="color:#FFD166">${BRL(fiadoAReceber())}</span><small>ver cobrança →</small></button>
       <div class="kpi"><small>${EMP.saldo != null ? 'Saldo no Inter' : 'Retirado p/ casal'}</small><span class="g">${BRL(EMP.saldo != null ? EMP.saldo : ret)}</span><small>${EMP.saldo != null ? 'em ' + dm(EMP.saldoData || movs[0].data) : 'no mês'}</small></div>
     </div>`;
   const porCat = {};
@@ -470,6 +474,400 @@ async function carregarEmpresa() {
   } catch (e) {}
 }
 
+// ---------- cobrança (fiado da Mabel e da Sublime) ----------
+// Mesmos dados do app da Isa (clientes, produtos, lançamentos "pegou"/"pagou").
+// Fica no aparelho e, com a chave do GitHub, num arquivo criptografado no ramo "dados" do repositório,
+// para os dois celulares verem igual. Pix recebido no Inter de um cliente devendo vira "pagou" sozinho.
+const COBK = 'fin.cobranca', COBPEND = 'fin.cobranca.pend';
+const CATALOGO = [
+  { id: 'p1', nome: 'Copim (repasse)', marca: 'Mabel', preco: '10,50' },
+  { id: 'p3', nome: 'Copim (balcão)', marca: 'Mabel', preco: '15,00' },
+  { id: 'p2', nome: 'Pudim 1 kg', marca: 'Mabel', preco: '60,00' },
+  { id: 's1', nome: 'Gelato de Pudim', marca: 'Sublime', preco: '20,00' },
+  { id: 's2', nome: 'Gelato de Café', marca: 'Sublime', preco: '18,00' },
+  { id: 's3', nome: 'Fior di Latte com Cookie', marca: 'Sublime', preco: '22,00' },
+  { id: 's4', nome: 'Doce de Leite sem adição de açúcar', marca: 'Sublime', preco: '30,00' },
+  { id: 's5', nome: 'Gelato de Panetone', marca: 'Sublime', preco: '24,00' },
+  { id: 's6', nome: 'Bites de Gelato', marca: 'Sublime', preco: '29,00' }
+];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const hojeStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const numBR = (x) => { const n = parseFloat(String(x ?? '').trim().replace(/\s|R\$/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')); return isFinite(n) ? n : 0; };
+const precoTxt = (v) => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z\s]/g, ' ');
+const palavras = (s) => norm(s).split(/\s+/).filter((w) => w.length >= 3 && !/^(das?|dos?|de|e)$/.test(w));
+const movChave = (m) => m.id || (m.data + '|' + m.valor + '|' + m.desc);
+const cobVazio = () => ({ cat: 2, produtos: CATALOGO.map((p) => ({ ...p })), clientes: [], lanc: [], apagados: {}, ignorados: [], atualizado: 0 });
+let COB = null;
+try { COB = JSON.parse(localStorage.getItem(COBK) || 'null'); } catch (e) {}
+if (!COB || !Array.isArray(COB.lanc)) COB = cobVazio();
+let cobMudou = false;
+try { cobMudou = localStorage.getItem(COBPEND) === '1'; } catch (e) {}
+const cs = { tela: 'lista', aba: 'clientes', cli: null, marca: 'Todas', novo: false, confirma: null, estado: '', tipo: 'pegou' };
+
+// junta duas cópias (deste celular e da nuvem): vale a versão mais nova de cada item; apagado só some se for mais novo que o item
+function mesclar(a, b) {
+  const apag = { ...(a.apagados || {}) };
+  for (const [k, t] of Object.entries(b.apagados || {})) apag[k] = Math.max(apag[k] || 0, t);
+  const un = (x, y) => { const m = new Map(); for (const it of [...(x || []), ...(y || [])]) { const o = m.get(it.id); if (!o || (it.ts || 0) > (o.ts || 0)) m.set(it.id, it); } return [...m.values()].filter((it) => !apag[it.id] || (it.ts || 0) > apag[it.id]); };
+  return { cat: 2, produtos: un(a.produtos, b.produtos), clientes: un(a.clientes, b.clientes), lanc: un(a.lanc, b.lanc), apagados: apag,
+    ignorados: [...new Set([...(a.ignorados || []), ...(b.ignorados || [])])], atualizado: Math.max(a.atualizado || 0, b.atualizado || 0) };
+}
+const guardarCob = () => { try { localStorage.setItem(COBK, JSON.stringify(COB)); localStorage.setItem(COBPEND, cobMudou ? '1' : '0'); } catch (e) {} };
+let cobTimer = null;
+function salvarCob(novo, msg, desfazivel, quieto) {
+  const prev = COB;
+  COB = { ...novo, atualizado: Date.now() };
+  cobMudou = true; guardarCob(); if (!quieto) render();
+  if (msg) cobAviso(msg, desfazivel ? prev : null);
+  clearTimeout(cobTimer); cobTimer = setTimeout(cobSincronizar, 1500);
+}
+// desfazer: volta ao estado anterior marcando tudo como mais novo, para a outra cópia não trazer de volta
+function desfazerCob(prev) {
+  const agora = Date.now(), n = JSON.parse(JSON.stringify(COB));
+  for (const k of ['produtos', 'clientes', 'lanc']) {
+    const antes = new Map(prev[k].map((x) => [x.id, x])), depois = new Map(n[k].map((x) => [x.id, x]));
+    for (const [id, x] of antes) if (JSON.stringify(depois.get(id)) !== JSON.stringify(x)) { depois.set(id, { ...x, ts: agora }); delete n.apagados[id]; }
+    for (const id of [...depois.keys()]) if (!antes.has(id)) { depois.delete(id); n.apagados[id] = agora; }
+    n[k] = [...depois.values()];
+  }
+  n.ignorados = prev.ignorados;
+  salvarCob(n, 'Desfeito');
+}
+function cobAviso(msg, prev) {
+  document.querySelectorAll('.toast').forEach((t) => t.remove());
+  const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status');
+  d.style.cssText = 'display:flex;align-items:center;gap:12px;bottom:calc(20px + env(safe-area-inset-bottom))';
+  d.innerHTML = `<span>${esc(msg)}</span>` + (prev ? '<button style="border:0;border-radius:9px;background:#FFD166;color:#15181C;font-weight:700;min-height:36px;padding:0 12px">Desfazer</button>' : '');
+  if (prev) d.querySelector('button').onclick = () => { d.remove(); desfazerCob(prev); };
+  document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+}
+
+// nuvem: ramo "dados" do repositório (não dispara a publicação do site)
+const cobRepo = () => { const D = window.DADOS || {}; return D.repo || (D.sync && D.sync.repo) || null; };
+const cobToken = () => { const D = window.DADOS || {}; return D.sync && D.sync.token; };
+const cobUrl = () => `https://api.github.com/repos/${cobRepo()}/contents/cobranca.enc.json`;
+let cobOcupado = false, cobDeNovo = false;
+async function cobSincronizar() {
+  if (!cobRepo() || !senhaAtual) { cs.estado = 'local'; return; }
+  if (cobOcupado) { cobDeNovo = true; return; }
+  cobOcupado = true;
+  try {
+    for (let tent = 0; tent < 3; tent++) {
+      const h = { Accept: 'application/vnd.github+json' }; if (cobToken()) h.Authorization = 'Bearer ' + cobToken();
+      const r = await fetch(cobUrl() + '?ref=dados', { headers: h, cache: 'no-store' });
+      let sha;
+      if (r.ok) {
+        const j = await r.json(); sha = j.sha;
+        const remoto = await decifrar(JSON.parse(atob(j.content.replace(/\s/g, ''))), senhaAtual);
+        const antes = JSON.stringify(COB);
+        COB = mesclar(COB, remoto);
+        if (JSON.stringify(COB) !== antes) { guardarCob(); aplicarPix(); redesenhar(); }
+      } else if (r.status !== 404) throw new Error('nuvem ' + r.status);
+      if (!cobToken()) { cs.estado = 'local'; break; }
+      if (!cobMudou && r.ok) { cs.estado = 'ok'; break; }
+      const corpo = { message: 'Cobrança atualizada', content: btoa(JSON.stringify(await cifrar(COB, senhaAtual))), branch: 'dados' };
+      if (sha) corpo.sha = sha;
+      const p = await fetch(cobUrl(), { method: 'PUT', headers: { Authorization: 'Bearer ' + cobToken(), Accept: 'application/vnd.github+json' }, body: JSON.stringify(corpo) });
+      if (p.ok) { cobMudou = false; guardarCob(); cs.estado = 'ok'; break; }
+      if (p.status !== 409 && p.status !== 422) throw new Error('envio ' + p.status);
+    }
+  } catch (e) { cs.estado = 'erro'; }
+  finally {
+    cobOcupado = false;
+    if (cobDeNovo) { cobDeNovo = false; setTimeout(cobSincronizar, 500); }
+    if (st.view === 'cobranca' && cs.tela === 'produtos') redesenhar();
+  }
+}
+// não redesenha enquanto alguém digita
+const redesenhar = () => { const a = document.activeElement; if (!a || !a.matches('input,textarea')) render(); };
+
+// contas de cada cliente: pagamentos por Pix (sem produto) abatem do que deve, produto por produto
+function resumoCli(cliId, marca) {
+  const por = {}, ordem = []; let dinheiro = 0;
+  for (const l of COB.lanc) {
+    if (l.cli !== cliId) continue;
+    if (!l.prod) { if (l.tipo === 'pagou') dinheiro += l.qtd * l.preco; continue; }
+    const p = COB.produtos.find((x) => x.id === l.prod), mk = p ? p.marca : l.marca;
+    if (marca && marca !== 'Todas' && mk !== marca) continue;
+    if (!por[l.prod]) { por[l.prod] = { id: l.prod, nome: p ? p.nome : l.nome, marca: mk, pegQ: 0, pagQ: 0, pegV: 0, pagV: 0 }; ordem.push(l.prod); }
+    const r = por[l.prod], v = l.qtd * l.preco;
+    if (l.tipo === 'pegou') { r.pegQ += l.qtd; r.pegV += v; } else { r.pagQ += l.qtd; r.pagV += v; }
+  }
+  const lista = ordem.map((k) => por[k]);
+  let resto = dinheiro;
+  for (const r of lista) {
+    const dev = r.pegV - r.pagV;
+    if (resto > 0.005 && dev > 0.005) { const t = Math.min(resto, dev), pm = r.pegQ ? r.pegV / r.pegQ : 0; r.pagV += t; r.pagQ += pm ? t / pm : 0; r.pix = (r.pix || 0) + t; resto -= t; }
+  }
+  const pegV = lista.reduce((s, r) => s + r.pegV, 0), pagV = lista.reduce((s, r) => s + r.pagV, 0) + (marca && marca !== 'Todas' ? 0 : resto);
+  const fq = (r) => { const pm = r.pegQ ? r.pegV / r.pegQ : 0, f = r.pegV - r.pagV; return f > 0.005 && pm ? Math.ceil(f / pm - 0.001) : 0; };
+  for (const r of lista) r.faltaQ = fq(r);
+  return { por, lista, dinheiro, pegV, pagV, pegQ: lista.reduce((s, r) => s + r.pegQ, 0), faltaV: pegV - pagV, faltaQ: lista.reduce((s, r) => s + r.faltaQ, 0) };
+}
+
+// Pix recebido no Inter → "pagou" do cliente com o mesmo nome (ou o "nome no Pix" cadastrado)
+function clienteDoPix(nome) {
+  const w = new Set(palavras(nome)); if (!w.size) return null;
+  const achados = COB.clientes.filter((c) => {
+    const alvo = palavras(c.pix || c.nome);
+    if (!alvo.length) return false;
+    if (alvo.length === 1 && !c.pix) return palavras(nome)[0] === alvo[0];
+    return alvo.every((x) => w.has(x));
+  });
+  return achados.length === 1 ? achados[0] : null;
+}
+function aplicarPix() {
+  if (!EMP || !EMP.movs || !COB.clientes.length) return false;
+  const usados = new Set(COB.lanc.filter((l) => l.mov).map((l) => l.mov)), ign = new Set(COB.ignorados || []);
+  const novos = [];
+  for (const m of [...EMP.movs].sort((a, b) => a.data.localeCompare(b.data))) {
+    if (m.valor <= 0 || !/^pix recebido/i.test(m.desc || '')) continue;
+    const k = movChave(m); if (usados.has(k) || ign.has(k)) continue;
+    const c = clienteDoPix(nomeEmp(m.desc)); if (!c) continue;
+    const pegou = COB.lanc.some((l) => l.cli === c.id && l.tipo === 'pegou' && l.data <= m.data);
+    if (!pegou) continue;
+    novos.push({ id: 'pix-' + k.replace(/[^\w-]/g, '').slice(0, 60), cli: c.id, prod: null, nome: 'por Pix', marca: null, tipo: 'pagou', qtd: 1, preco: m.valor, data: m.data, obs: 'automático, pelo extrato do Inter', mov: k, ts: Date.now() });
+  }
+  if (!novos.length) return false;
+  COB = { ...COB, lanc: COB.lanc.concat(novos), atualizado: Date.now() };
+  cobMudou = true; guardarCob(); clearTimeout(cobTimer); cobTimer = setTimeout(cobSincronizar, 1500);
+  setTimeout(() => cobAviso(novos.length === 1 ? 'Pix de ' + nomeEmp(EMP.movs.find((m) => movChave(m) === novos[0].mov).desc) + ' baixado na cobrança' : novos.length + ' Pix baixados na cobrança'), 300);
+  return true;
+}
+const fiadoAReceber = () => COB.clientes.reduce((s, c) => { const f = resumoCli(c.id).faltaV; return s + (f > 0.005 ? f : 0); }, 0);
+
+const MCOR = { Mabel: ['#F6E3D9', '#8A3B21'], Sublime: ['#DDF3E7', '#0F3B33'] };
+const chipM = (m) => m ? `<span class="chip" style="background:${(MCOR[m] || MCOR.Mabel)[0]};color:${(MCOR[m] || MCOR.Mabel)[1]};margin:0">${esc(m)}</span>` : '';
+const segBtns = (lista, atual, acao, escuro) => `<div class="seg" style="display:inline-flex;${escuro ? '' : 'background:#E9E5DD'}">${lista.map((x) => `<button data-c="${acao}" data-id="${x}" aria-pressed="${x === atual}" ${escuro ? '' : 'style="color:#4A5058"'}>${x}</button>`).join('')}</div>`;
+
+function telaCobranca(D) {
+  const c = COB.clientes.find((x) => x.id === cs.cli);
+  if (cs.tela === 'cliente' && c) return cobCliente(c);
+  if (cs.tela === 'lanc' && c) return cobLanc(c);
+  // topo
+  let totV = 0, totQ = 0, dev = 0;
+  const linhas = COB.clientes.map((cl) => {
+    const r = resumoCli(cl.id, cs.marca);
+    if (r.faltaV > 0.005) { totV += r.faltaV; dev++; } totQ += r.faltaQ;
+    return { cl, r };
+  }).sort((a, b) => (b.r.faltaV - a.r.faltaV) || a.cl.nome.localeCompare(b.cl.nome));
+  const mes = hojeStr().slice(0, 7);
+  const recMes = COB.lanc.filter((l) => l.tipo === 'pagou' && (l.data || '').startsWith(mes)).reduce((s, l) => s + l.qtd * l.preco, 0);
+  const pixMes = COB.lanc.filter((l) => l.mov && (l.data || '').startsWith(mes));
+  $('topo').innerHTML = `
+    <h1 class="titulo">Falta receber ${BRL(totV)}</h1>
+    <div class="frase">${dev ? dev + (dev === 1 ? ' cliente devendo' : ' clientes devendo') + ' · ' + totQ + (totQ === 1 ? ' item' : ' itens') : 'Ninguém devendo'} · fiado da Mabel e da Sublime</div>
+    <div style="margin-top:14px">${segBtns(['Todas', 'Mabel', 'Sublime'], cs.marca, 'marca', true)}</div>
+    <div class="kpis">
+      <div class="kpi"><small>Recebido no mês</small><span class="g" style="color:#4ADE9A">${BRL(recMes)}</span><small>${MESL[new Date().getMonth()]}</small></div>
+      <div class="kpi"><small>Pix reconhecidos</small><span class="g" style="color:#FFD166">${BRL(pixMes.reduce((s, l) => s + l.preco, 0))}</span><small>${pixMes.length} no mês, pelo extrato</small></div>
+    </div>`;
+  const abas = `<div>${segBtns(['Clientes', 'Produtos'], cs.aba === 'produtos' ? 'Produtos' : 'Clientes', 'aba')}</div>`;
+  if (cs.aba === 'produtos') return abas + cobProdutos();
+  const lista = linhas.map(({ cl, r }) => {
+    const cred = r.faltaV < -0.005;
+    return `<button class="li" data-c="abrir" data-id="${cl.id}" data-nome="${esc(norm(cl.nome))}" style="width:100%;border-left:0;border-right:0;border-bottom:0;background:none;text-align:left">
+      <span class="ic" style="background:${r.faltaV > 0.005 ? '#FDE2DD' : '#DDF3E7'}">${esc(cl.nome.slice(0, 2))}</span>
+      <div class="tx"><b>${esc(cl.nome)}</b><small>${r.faltaQ > 0 ? (r.faltaQ === 1 ? 'Falta 1 item' : 'Faltam ' + r.faltaQ + ' itens') : cred ? 'Tem crédito' : r.pegQ ? 'Em dia' : 'Sem lançamentos'}${cl.pix ? ' · Pix: ' + esc(cl.pix) : ''}</small></div>
+      <div class="vv"><b style="color:${r.faltaV > 0.005 ? '#A3240F' : '#1E9E62'}">${cred ? '+ ' + BRL(-r.faltaV) : r.faltaV > 0.005 ? BRL(r.faltaV) : 'R$ 0'}</b></div>
+    </button>`;
+  }).join('');
+  return abas + `<section class="card">
+      <div style="display:flex;gap:8px">
+        <input class="cin" id="cbusca" placeholder="Buscar cliente" aria-label="Buscar cliente" style="flex:1">
+        <button class="btn" data-c="novo" style="width:auto">+ Cliente</button>
+      </div>
+      ${cs.novo ? `<div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+        <label for="cnovo" class="mute" style="font-weight:600">Nome do cliente (como aparece no Pix, se possível)</label>
+        <input class="cin" id="cnovo" placeholder="Ex.: Rebeca da Silva Tega">
+        <button class="btn" data-c="criar">Salvar cliente</button></div>` : ''}
+      <div style="margin-top:6px">${lista || '<p class="mute" style="text-align:center;padding:18px 0;margin:0">Nenhum cliente ainda. Toque em + Cliente.</p>'}</div>
+    </section>`;
+}
+
+function cobCliente(c) {
+  const r = resumoCli(c.id), cred = r.faltaV < -0.005;
+  $('topo').innerHTML = `
+    <button data-c="voltar" style="border:0;background:none;color:#C9CED6;font-weight:600;padding:0 0 8px;min-height:40px">‹ Clientes</button>
+    <h1 class="titulo">${esc(c.nome)}</h1>
+    <div class="kpis">
+      <div class="kpi"><small>${cred ? 'Tem de crédito' : 'Falta pagar'}</small><span class="g" style="color:${r.faltaV > 0.005 ? '#FF7A63' : '#4ADE9A'}">${BRL(Math.abs(r.faltaV) < 0.005 ? 0 : Math.abs(r.faltaV))}</span><small>${r.faltaQ} ${r.faltaQ === 1 ? 'item falta' : 'itens faltam'}</small></div>
+      <div class="kpi"><small>Pegou · Pagou</small><span class="g">${BRL(r.pegV)}</span><small>pagou ${BRL(r.pagV)}${r.dinheiro ? ' (' + BRL(r.dinheiro) + ' por Pix)' : ''}</small></div>
+    </div>`;
+  const prods = r.lista.map((p) => {
+    const f = p.pegV - p.pagV;
+    return `<div class="pa"><div style="display:flex;align-items:center;gap:8px"><b style="flex:1">${esc(p.nome)}</b>${chipM(p.marca)}</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);text-align:center;gap:4px">
+        <div><small class="mute">Pegou</small><div class="g" style="font-size:20px">${p.pegQ}</div></div>
+        <div><small class="mute">Pagou</small><div class="g" style="font-size:20px">${(Math.round(p.pagQ * 10) / 10).toLocaleString('pt-BR')}</div></div>
+        <div><small class="mute">Falta</small><div class="g" style="font-size:20px;color:${f > 0.005 ? '#A3240F' : '#1E9E62'}">${p.faltaQ}</div></div>
+        <div><small class="mute">Valor</small><div style="font-weight:700;padding-top:3px;color:${f > 0.005 ? '#A3240F' : '#1E9E62'}">${f > 0.005 ? BRL(f) : 'Pago'}</div></div>
+      </div></div>`;
+  }).join('');
+  const hist = COB.lanc.filter((l) => l.cli === c.id).sort((a, b) => (b.data || '').localeCompare(a.data || '') || (b.ts || 0) - (a.ts || 0)).map((l) => {
+    const p = COB.produtos.find((x) => x.id === l.prod), nm = l.prod ? (p ? p.nome : l.nome) : l.nome;
+    return `<div class="li"><div class="dbox" style="background:#F4F2EE"><div class="g" style="font-size:16px">${dm(l.data)}</div></div>
+      <div class="tx"><b>${l.tipo === 'pegou' ? 'Pegou ' : 'Pagou '}${l.prod ? l.qtd + ' · ' : ''}${esc(nm)}</b><small>${l.prod ? l.qtd + ' × ' + BRL(l.preco) : ''}${l.obs ? (l.prod ? ' · ' : '') + esc(l.obs) : ''}</small></div>
+      <div class="vv"><b style="color:${l.tipo === 'pegou' ? '#A3240F' : '#1E9E62'}">${l.tipo === 'pegou' ? '' : '− '}${BRL(l.qtd * l.preco)}</b></div>
+      <button data-c="dellanc" data-id="${l.id}" aria-label="Apagar lançamento" style="border:0;background:none;width:40px;height:40px;font-size:22px;color:#5F6670">×</button></div>`;
+  }).join('');
+  return `<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <button class="btn" data-c="lanc" data-id="pegou" style="min-height:60px;background:#A4492A;font-size:18px">+ Pegou</button>
+      <button class="btn" data-c="lanc" data-id="pagou" style="min-height:60px;background:#0F3B33;font-size:18px">+ Pagou</button>
+    </div>`
+    + card('Por produto', '', prods || '<p class="mute" style="margin:0">Ainda não pegou nada. Toque em + Pegou.</p>')
+    + card('Histórico', COB.lanc.filter((l) => l.cli === c.id).length + ' lançamentos', hist || '<p class="mute" style="margin:0">Sem lançamentos.</p>')
+    + card('Pix automático', '', `<p class="mute" style="margin:0 0 10px">Quando um Pix deste cliente aparece no extrato do Inter, ele é descontado sozinho. Se o Pix vem com outro nome (de um parente, da empresa), escreva aqui como aparece.</p>
+      <label class="mute" for="cpix" style="font-weight:600">Nome que aparece no Pix</label>
+      <input class="cin" id="cpix" data-ch="pix" value="${esc(c.pix || '')}" placeholder="${esc(c.nome)}" style="width:100%;margin-top:4px">
+      <label class="mute" for="cnome" style="font-weight:600;display:block;margin-top:12px">Nome do cliente</label>
+      <input class="cin" id="cnome" data-ch="nome" value="${esc(c.nome)}" style="width:100%;margin-top:4px">`)
+    + `<button class="btn sec" data-c="delcli" style="color:#A3240F">${cs.confirma === 'c:' + c.id ? 'Toque de novo para apagar o cliente e o histórico' : 'Apagar cliente'}</button>`;
+}
+
+function cobLanc(c) {
+  const pg = cs.tipo === 'pagou', r = resumoCli(c.id);
+  $('topo').innerHTML = `
+    <button data-c="cancelar" style="border:0;background:none;color:#C9CED6;font-weight:600;padding:0 0 8px;min-height:40px">‹ Cancelar</button>
+    <h1 class="titulo">${pg ? 'Pagou' : 'Pegou'}</h1><div class="frase">${esc(c.nome)}</div>`;
+  let prodSel = COB.produtos[0];
+  if (pg) { const dv = r.lista.find((x) => x.pegV - x.pagV > 0.005); if (dv) prodSel = COB.produtos.find((p) => p.id === dv.id) || prodSel; }
+  const precoDe = (p) => { if (pg && r.por[p.id] && r.por[p.id].pegQ) return precoTxt(r.por[p.id].pegV / r.por[p.id].pegQ); return p.preco; };
+  const ops = COB.produtos.map((p) => {
+    const rp = r.por[p.id], dv = rp ? rp.faltaQ : 0;
+    return `<label class="li" style="cursor:pointer"><input type="radio" name="cprod" value="${p.id}" data-preco="${esc(precoDe(p))}" data-deve="${dv}" ${prodSel && p.id === prodSel.id ? 'checked' : ''} style="width:22px;height:22px;accent-color:${pg ? '#0F3B33' : '#A4492A'}">
+      <div class="tx"><b>${esc(p.nome || 'Sem nome')}</b><small>R$ ${esc(precoDe(p))}${dv > 0 ? ' · deve ' + dv : ''}</small></div>${chipM(p.marca)}</label>`;
+  }).join('');
+  return `<section class="card">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+        <button class="btn ${pg ? 'sec' : ''}" data-c="tipo" data-id="pegou" style="${pg ? 'color:#A4492A' : 'background:#A4492A'}">Pegou</button>
+        <button class="btn ${pg ? '' : 'sec'}" data-c="tipo" data-id="pagou" style="${pg ? 'background:#0F3B33' : 'color:#0F3B33'}">Pagou</button>
+      </div></section>`
+    + card('Qual produto?', '', ops || '<p class="mute">Cadastre produtos na aba Produtos.</p>')
+    + `<section class="card" style="display:flex;flex-direction:column;gap:12px">
+      <h2>Quantos?</h2>
+      <div style="display:flex;gap:10px;align-items:center">
+        <button class="btn sec" data-c="qtd" data-id="-1" aria-label="Menos um" style="width:60px;font-size:26px">−</button>
+        <input class="cin" id="fqtd" inputmode="numeric" value="1" aria-label="Quantidade" style="flex:1;text-align:center;font-size:26px;font-weight:700;height:56px">
+        <button class="btn sec" data-c="qtd" data-id="1" aria-label="Mais um" style="width:60px;font-size:26px">+</button>
+      </div>
+      ${pg ? '<button class="btn sec" id="ftudo" data-c="tudo" style="border-style:dashed;color:#0F3B33"></button>' : ''}
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="mute" style="font-weight:600">Preço por unidade<input class="cin" id="fpreco" inputmode="decimal" style="width:100%;margin-top:4px"></label>
+        <label class="mute" style="font-weight:600">Data<input class="cin" id="fdata" type="date" value="${hojeStr()}" style="width:100%;margin-top:4px"></label>
+      </div>
+      <label class="mute" style="font-weight:600">Observação (opcional)<input class="cin" id="fobs" placeholder="${pg ? 'Ex.: pagou em dinheiro' : 'Ex.: entrega de sábado'}" style="width:100%;margin-top:4px"></label>
+      <div style="background:#F4F2EE;border-radius:14px;padding:14px"><span class="mute" id="fconta"></span><div class="g" id="ftotal" style="font-size:30px;color:${pg ? '#0F3B33' : '#A4492A'}"></div><span class="mute" id="fdepois"></span></div>
+      <button class="btn" data-c="salvarlanc" style="min-height:56px;font-size:18px;background:${pg ? '#0F3B33' : '#A4492A'}">${pg ? 'Salvar pagamento' : 'Salvar o que pegou'}</button>
+    </section>`;
+}
+// atualiza a conta do formulário sem redesenhar (o teclado não fecha)
+function contaForm(trocouProduto) {
+  const sel = document.querySelector('input[name=cprod]:checked'); if (!$('fqtd')) return;
+  if (trocouProduto && sel) $('fpreco').value = sel.dataset.preco;
+  const qtd = Math.max(0, Math.round(numBR($('fqtd').value))), preco = numBR($('fpreco').value), tot = qtd * preco;
+  const r = resumoCli(cs.cli), nova = r.faltaV + (cs.tipo === 'pagou' ? -tot : tot);
+  $('fconta').textContent = qtd + ' × ' + BRL(preco) + ' =';
+  $('ftotal').textContent = BRL(tot);
+  $('fdepois').textContent = nova > 0.005 ? 'Depois disso falta ' + BRL(nova) : nova < -0.005 ? 'Depois disso fica com crédito de ' + BRL(-nova) : 'Depois disso fica tudo pago';
+  const t = $('ftudo'); if (t) { const dv = sel ? Number(sel.dataset.deve) : 0; t.style.display = dv > 0 ? '' : 'none'; t.textContent = 'Pagou os ' + dv + ' que devia deste produto'; t.dataset.n = dv; }
+}
+
+function cobProdutos() {
+  const lista = COB.produtos.map((p) => `<div class="pa">
+      <input class="cin" data-ch="pnome" data-id="${p.id}" value="${esc(p.nome)}" placeholder="Nome do produto" aria-label="Nome do produto" style="font-weight:600">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <span class="mute">R$</span><input class="cin" data-ch="ppreco" data-id="${p.id}" value="${esc(p.preco)}" inputmode="decimal" aria-label="Preço" style="width:90px">
+        ${['Mabel', 'Sublime'].map((m) => `<button class="btn sec" data-c="pmarca" data-id="${p.id}" data-m="${m}" style="width:auto;min-height:40px;padding:0 12px;font-size:14px;${p.marca === m ? `background:${MCOR[m][0]};color:${MCOR[m][1]};border-color:${MCOR[m][1]}` : 'color:#5F6670'}">${m}</button>`).join('')}
+        <button data-c="pdel" data-id="${p.id}" aria-label="Apagar produto" style="margin-left:auto;border:0;background:none;width:40px;height:40px;font-size:22px;color:${cs.confirma === 'p:' + p.id ? '#A3240F' : '#5F6670'}">×</button>
+      </div>${cs.confirma === 'p:' + p.id ? '<small style="color:#A3240F">Toque no × de novo para apagar.</small>' : ''}</div>`).join('');
+  const est = { ok: '☁ Sincronizado com o outro celular.', local: 'Salvo só neste aparelho. Para os dois celulares verem igual, falta ativar a sincronização (chave do GitHub).', erro: 'Não consegui falar com a nuvem agora; tento de novo sozinho.', '': 'Conferindo a nuvem…' }[cs.estado];
+  return card('Produtos e preços', 'o preço entra sozinho', lista + `<button class="btn sec" data-c="padd" style="margin-top:12px;border-style:dashed">+ Adicionar produto</button>`)
+    + card('Sincronização', '', `<p class="mute" style="margin:0">${est}${cobMudou && cs.estado !== 'ok' ? ' Há mudanças esperando envio.' : ''}</p>`)
+    + card('Trazer do app antigo', '', `<p class="mute" style="margin:0 0 10px">No app de cobrança antigo, abra <b>Produtos → Copiar backup</b>, volte aqui e cole abaixo. O que já está aqui continua; o backup é somado.</p>
+      <textarea class="cin" id="cbackup" placeholder="Cole o backup aqui" style="width:100%;min-height:80px;padding:10px;font-size:14px"></textarea>
+      <button class="btn" data-c="restaurar" style="margin-top:8px">Trazer dados</button>`);
+}
+
+function cobAcao(acao, id, el) {
+  const c = COB.clientes.find((x) => x.id === cs.cli);
+  const agora = Date.now();
+  if (acao === 'marca') { cs.marca = id; render(); return; }
+  if (acao === 'aba') { cs.aba = id === 'Produtos' ? 'produtos' : 'clientes'; cs.confirma = null; render(); if (cs.aba === 'produtos') cobSincronizar(); return; }
+  if (acao === 'novo') { cs.novo = !cs.novo; render(); if (cs.novo) $('cnovo').focus(); return; }
+  if (acao === 'criar') {
+    const n = $('cnovo').value.trim(); if (!n) { cobAviso('Escreva o nome do cliente'); return; }
+    const nid = uid(); cs.novo = false; cs.tela = 'cliente'; cs.cli = nid;
+    salvarCob({ ...COB, clientes: COB.clientes.concat([{ id: nid, nome: n, ts: agora }]) }, 'Cliente adicionado'); window.scrollTo(0, 0); return;
+  }
+  if (acao === 'abrir') { cs.tela = 'cliente'; cs.cli = id; cs.confirma = null; render(); window.scrollTo(0, 0); return; }
+  if (acao === 'voltar') { cs.tela = 'lista'; cs.confirma = null; render(); window.scrollTo(0, 0); return; }
+  if (acao === 'lanc') { cs.tela = 'lanc'; cs.tipo = id; render(); contaForm(true); window.scrollTo(0, 0); return; }
+  if (acao === 'cancelar') { cs.tela = 'cliente'; render(); window.scrollTo(0, 0); return; }
+  if (acao === 'tipo') { const q = $('fqtd').value; cs.tipo = id; render(); $('fqtd').value = q; contaForm(true); return; }
+  if (acao === 'qtd') { $('fqtd').value = Math.max(1, Math.round(numBR($('fqtd').value)) + Number(id)); contaForm(); return; }
+  if (acao === 'tudo') { $('fqtd').value = el.dataset.n; contaForm(); return; }
+  if (acao === 'salvarlanc') {
+    const sel = document.querySelector('input[name=cprod]:checked'), p = sel && COB.produtos.find((x) => x.id === sel.value);
+    const qtd = Math.round(numBR($('fqtd').value)), preco = numBR($('fpreco').value);
+    if (!p) { cobAviso('Escolha o produto'); return; }
+    if (qtd < 1) { cobAviso('Coloque a quantidade'); return; }
+    const l = { id: uid(), cli: cs.cli, prod: p.id, nome: p.nome, marca: p.marca, tipo: cs.tipo, qtd, preco, data: $('fdata').value || hojeStr(), obs: $('fobs').value.trim(), ts: agora };
+    cs.tela = 'cliente';
+    salvarCob({ ...COB, lanc: COB.lanc.concat([l]) }, (cs.tipo === 'pagou' ? 'Pagamento salvo: ' : 'Salvo: ') + qtd + ' × ' + p.nome, true); window.scrollTo(0, 0); return;
+  }
+  if (acao === 'dellanc') {
+    const l = COB.lanc.find((x) => x.id === id); if (!l) return;
+    const n = { ...COB, lanc: COB.lanc.filter((x) => x.id !== id), apagados: { ...COB.apagados, [id]: agora } };
+    if (l.mov) n.ignorados = [...new Set([...(COB.ignorados || []), l.mov])]; // Pix apagado à mão não volta sozinho
+    salvarCob(n, 'Lançamento apagado', true); return;
+  }
+  if (acao === 'delcli') {
+    if (cs.confirma !== 'c:' + cs.cli) { cs.confirma = 'c:' + cs.cli; render(); return; }
+    const ap = { ...COB.apagados, [cs.cli]: agora }; COB.lanc.filter((l) => l.cli === cs.cli).forEach((l) => { ap[l.id] = agora; });
+    const n = { ...COB, clientes: COB.clientes.filter((x) => x.id !== cs.cli), lanc: COB.lanc.filter((l) => l.cli !== cs.cli), apagados: ap };
+    cs.tela = 'lista'; cs.confirma = null; salvarCob(n, 'Cliente apagado', true); return;
+  }
+  if (acao === 'pmarca') { salvarCob({ ...COB, produtos: COB.produtos.map((p) => p.id === id ? { ...p, marca: el.dataset.m, ts: agora } : p) }); return; }
+  if (acao === 'padd') { salvarCob({ ...COB, produtos: COB.produtos.concat([{ id: uid(), nome: '', marca: 'Sublime', preco: '', ts: agora }]) }); return; }
+  if (acao === 'pdel') {
+    if (cs.confirma !== 'p:' + id) { cs.confirma = 'p:' + id; render(); return; }
+    cs.confirma = null; salvarCob({ ...COB, produtos: COB.produtos.filter((p) => p.id !== id), apagados: { ...COB.apagados, [id]: agora } }, 'Produto apagado', true); return;
+  }
+  if (acao === 'restaurar') {
+    try {
+      const b = JSON.parse($('cbackup').value);
+      if (!b || !Array.isArray(b.clientes) || !Array.isArray(b.produtos) || !Array.isArray(b.lanc)) throw 0;
+      const limpa = (arr) => arr.filter((x) => !(x.id === 'c1' && x.nome === 'Cliente exemplo') && !(x.cli === 'c1' && /^l[12]$/.test(x.id)));
+      const de = { ...b, clientes: limpa(b.clientes), lanc: limpa(b.lanc), apagados: {}, ignorados: [] };
+      salvarCob(mesclar(COB, de), 'Dados do app antigo trazidos: ' + de.clientes.length + ' clientes, ' + de.lanc.length + ' lançamentos', true);
+      aplicarPix();
+    } catch (e) { cobAviso('Esse texto não é um backup válido'); }
+  }
+}
+document.addEventListener('click', (e) => {
+  if (st.view !== 'cobranca') return;
+  const a = e.target.closest('[data-c]'); if (a) { e.preventDefault(); cobAcao(a.dataset.c, a.dataset.id, a); }
+});
+document.addEventListener('change', (e) => {
+  if (st.view !== 'cobranca') return;
+  const t = e.target, agora = Date.now();
+  if (t.name === 'cprod') { contaForm(true); return; }
+  const ch = t.dataset && t.dataset.ch; if (!ch) return;
+  if (ch === 'pix' || ch === 'nome') {
+    const v = t.value.trim(); if (ch === 'nome' && !v) return;
+    salvarCob({ ...COB, clientes: COB.clientes.map((x) => x.id === cs.cli ? { ...x, [ch]: v, ts: agora } : x) }, ch === 'pix' ? 'Nome do Pix salvo' : 'Nome salvo');
+    if (ch === 'pix' && aplicarPix()) render();
+  }
+  if (ch === 'pnome' || ch === 'ppreco') salvarCob({ ...COB, produtos: COB.produtos.map((p) => p.id === t.dataset.id ? { ...p, [ch === 'pnome' ? 'nome' : 'preco']: t.value, ts: agora } : p) }, null, false, true);
+});
+document.addEventListener('input', (e) => {
+  if (st.view !== 'cobranca') return;
+  if (e.target.id === 'cbusca') { const q = norm(e.target.value).trim(); document.querySelectorAll('[data-c=abrir]').forEach((b) => { b.style.display = !q || b.dataset.nome.includes(q) ? '' : 'none'; }); }
+  if (e.target.id === 'fqtd' || e.target.id === 'fpreco') contaForm();
+});
+
 // ---------- montagem ----------
 const TELAS = { inicio: telaInicio, contas: telaContas, cartoes: telaCartoes, salarios: telaSalarios, gastos: telaGastos };
 // extrato da empresa que vem junto com os dados (importado pelo PC)
@@ -486,15 +884,17 @@ function render() {
   empresaDosDados();
   document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st.view));
   document.querySelectorAll('#tabbar button').forEach((b) => { if (b.dataset.t === st.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
-  $('tabbar').style.display = st.view === 'empresa' ? 'none' : '';
+  $('tabbar').style.display = st.view === 'casal' ? '' : 'none';
+  aplicarPix();
   $('sub').textContent = `Atualizado ${dm(D.atualizado.slice(0, 10))} às ${D.atualizado.slice(11, 16)}`;
-  $('corpo').innerHTML = st.view === 'empresa' ? telaEmpresa(D) : (TELAS[st.tab] || telaInicio)(D);
+  $('corpo').innerHTML = st.view === 'empresa' ? telaEmpresa(D) : st.view === 'cobranca' ? telaCobranca(D) : (TELAS[st.tab] || telaInicio)(D);
 }
 const irPara = (t) => { st.tab = t; st.open = null; try { localStorage.setItem('fin.tab', t); } catch (e) {} render(); window.scrollTo(0, 0); };
 $('tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) irPara(b.dataset.t); });
-$('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.view = b.dataset.v; try { localStorage.setItem('fin.view', st.view); } catch (x) {} render(); window.scrollTo(0, 0); });
+$('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.view = b.dataset.v; if (st.view === 'cobranca') { cs.tela = 'lista'; cobSincronizar(); } try { localStorage.setItem('fin.view', st.view); } catch (x) {} render(); window.scrollTo(0, 0); });
 document.addEventListener('click', (e) => {
   const ir = e.target.closest('[data-ir]'); if (ir) { irPara(ir.dataset.ir); return; }
+  const v2 = e.target.closest('[data-v2]'); if (v2) { st.view = v2.dataset.v2; cs.tela = 'lista'; try { localStorage.setItem('fin.view', st.view); } catch (x) {} render(); window.scrollTo(0, 0); return; }
   const c = e.target.closest('.cc'); if (c) { st.open = st.open === c.dataset.c ? null : c.dataset.c; render(); return; }
   if (e.target.closest('#limpar')) { st.open = null; render(); return; }
   if (e.target.closest('[data-acao=importar]')) $('arq').click();
@@ -511,7 +911,7 @@ async function carregar(mostrarErro) {
     const r = await fetch('dados.enc.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('sem-dados');
     window.DADOS = await decifrar(await r.json(), senhaAtual);
-    lock.style.display = 'none'; render(); carregarEmpresa(); return true;
+    lock.style.display = 'none'; render(); carregarEmpresa(); cobSincronizar(); return true;
   } catch (err) {
     if (mostrarErro) $('lockmsg').textContent = err.message === 'sem-dados' ? 'Sem conexão ou dados ainda não publicados.' : 'Senha incorreta.';
     return false;
@@ -537,7 +937,7 @@ const atualizar = () => {
   else if (senhaAtual && !document.hidden) carregar(false);
 };
 setInterval(atualizar, 300000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizar(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { atualizar(); cobSincronizar(); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 }
 </script>
