@@ -69,7 +69,8 @@ const tx = [];
 for (const b of raw.bancos) {
   const a = b.conta;
   const info = a.type === 'CREDIT' ? CARTAO_NOME(b.banco, a) : BANCO[b.banco];
-  const conta = { id: a.id, banco: b.banco, tipo: a.type, nome: info.nome, cor: info.cor, saldo: a.balance, credit: a.creditData || null, guardado: (a.bankData && a.bankData.reservedBalances) || [], faturas: b.faturas || [] };
+  const conta = { id: a.id, banco: b.banco, tipo: a.type, nome: info.nome, cor: info.cor, saldo: a.balance, credit: a.creditData || null, guardado: (a.bankData && a.bankData.reservedBalances) || [], faturas: b.faturas || [],
+    bancoEm: a.updatedAt ? new Date(a.updatedAt).toLocaleString('sv-SE', { timeZone: 'America/Sao_Paulo' }).replace(' ', 'T') : null }; // quando o banco mandou os dados pela última vez
   contas.push(conta);
   for (const t of b.transacoes || []) {
     const d = (t.creditCardMetadata && t.creditCardMetadata.purchaseDate && t.creditCardMetadata.installmentNumber > 1 ? t.date : t.date).slice(0, 10);
@@ -155,7 +156,7 @@ const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
     id: c.id, nome: c.nome, cor: c.cor, banco: c.banco, limite: lim, usado: r2(c.saldo), minimo: c.credit ? c.credit.minimumPayment : null,
     fechada, aberta, diaFecha, diaVence, melhorDia,
     valor: r2((fechada ? fechada.valor : 0) + (aberta ? aberta.valor : 0)), venc: prox.venc || null, estado: fechada ? 'fechada' : 'aberta',
-    historico: fs_.slice(-6)
+    historico: fs_.slice(-6), bancoEm: c.bancoEm
   };
 }).filter((c) => c.limite > 0 && (c.usado > 0 || c.valor > 0));
 

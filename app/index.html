@@ -293,6 +293,7 @@ function telaCartoes(D) {
       <div class="bar" style="background:rgba(255,255,255,.28)"><i style="width:${p}%;background:#fff"></i></div>
       <div style="font-size:12.5px">${BRL(c.usado)} usados de ${BRL(c.limite)}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag">fecha dia ${c.diaFecha ?? '—'}</span><span class="tag">vence dia ${c.diaVence ?? '—'}</span><span class="tag" style="background:#fff;color:#15181C">melhor compra: ${mel}</span></div>
+      ${c.bancoEm ? `<div style="font-size:12px">Dados do banco até ${dm(c.bancoEm.slice(0, 10))} às ${c.bancoEm.slice(11, 16)}</div>` : ''}
     </button>`;
   }).join('');
   const pl = D.parcelas.filter((p) => !st.open || p.cartao === st.open);
