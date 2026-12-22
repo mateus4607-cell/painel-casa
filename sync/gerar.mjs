@@ -148,6 +148,19 @@ const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
     // valor informado pelo usuário para a fatura aberta: vale até ela fechar, somando compras novas
     const aj = (CFG.ajustesFatura || []).find((a) => a.cartao === c.nome && a.venc === aberta.venc);
     if (aj) { aberta.valor = r2(aj.informado + (aberta.valor - aj.calculado)); aberta.ajustado = true; }
+    // a fatura já fechou, mas o banco ainda não mandou: vira "fechada" (valor informado pelo usuário ou estimado)
+    // e as compras depois do fechamento vão para a próxima fatura
+    if (!fechada && aberta.fecha <= HOJE && aberta.venc && aberta.venc >= HOJE) {
+      const inf = (CFG.faturasInformadas || []).find((a) => a.cartao === c.nome && a.venc === aberta.venc);
+      fechada = { valor: r2(inf ? inf.valor : aberta.valor), venc: aberta.venc, fecha: aberta.fecha, informada: !!inf, estimada: !inf };
+      const pg = tx.filter((t) => t.conta === c.id && t.valor > 0 && t.data > fechada.fecha).reduce((s2, t) => s2 + t.valor, 0);
+      const f2 = comDia(addMes(aberta.fecha.slice(0, 8) + '01', 1).slice(0, 7), diaFecha);
+      const v2 = diaVence ? comDia(addMes(aberta.venc.slice(0, 8) + '01', 1).slice(0, 7), diaVence) : null;
+      const pb = (CFG.cartaoPeloBanco || []).includes(c.nome);
+      const novas = compras.filter((t) => t.data > aberta.fecha && t.data <= f2).reduce((s2, t) => s2 - t.valor, 0);
+      aberta = { valor: r2(pb ? Math.max(0, c.saldo - fechada.valor) : novas), fecha: f2, venc: v2, peloBanco: pb || undefined };
+      if (pg >= fechada.valor * 0.95) fechada = null;
+    }
   }
   const lim = c.credit ? c.credit.creditLimit : 0;
   const melhorDia = diaFecha ? (diaFecha % 31) + 1 : null;
@@ -311,6 +324,7 @@ for (const c of cartoes) {
     const pago = f.venc < HOJE ? true : pagoV >= f.total * 0.95;
     itensPag.push({ nome: 'Fatura ' + c.nome, tipo: 'cartão', cor: c.cor, valor: r2(f.total), venc: f.venc, pago });
   }
+  if (c.fechada && (c.fechada.estimada || c.fechada.informada) && c.fechada.venc <= fimMes && !c.historico.some((f) => f.venc === c.fechada.venc)) itensPag.push({ nome: 'Fatura ' + c.nome, tipo: 'cartão', cor: c.cor, valor: c.fechada.valor, venc: c.fechada.venc, pago: false });
   if (c.aberta && c.aberta.venc && c.aberta.venc <= fimMes && !c.historico.some((f) => f.venc === c.aberta.venc)) itensPag.push({ nome: 'Fatura ' + c.nome, tipo: 'cartão', cor: c.cor, valor: c.aberta.valor, venc: c.aberta.venc, pago: false });
 }
 for (const f of fixos) {
