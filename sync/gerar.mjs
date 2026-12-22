@@ -168,7 +168,8 @@ const cartoes = contas.filter((c) => c.tipo === 'CREDIT').map((c) => {
   return {
     id: c.id, nome: c.nome, cor: c.cor, banco: c.banco, limite: lim, usado: r2(c.saldo), minimo: c.credit ? c.credit.minimumPayment : null,
     fechada, aberta, diaFecha, diaVence, melhorDia,
-    valor: r2((fechada ? fechada.valor : 0) + (aberta ? aberta.valor : 0)), venc: prox.venc || null, estado: fechada ? 'fechada' : 'aberta',
+    // valor = a próxima fatura a pagar (a fechada, se houver); a aberta que vem depois fica em `seguinte`
+    valor: r2(prox.valor || 0), seguinte: fechada && aberta ? aberta.valor : 0, venc: prox.venc || null, estado: fechada ? 'fechada' : 'aberta',
     historico: fs_.slice(-6), bancoEm: c.bancoEm
   };
 }).filter((c) => c.limite > 0 && (c.usado > 0 || c.valor > 0));
