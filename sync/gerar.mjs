@@ -180,7 +180,9 @@ for (const t of tx.filter((t) => t.parc)) {
   const k = [t.conta, t.parc.compra || '', t.parc.tot, Math.round(Math.abs(t.valor)), t.titulo.slice(0, 12)].join('|');
   (grupos[k] = grupos[k] || []).push(t);
 }
-const parcelas = Object.values(grupos).filter((g) => !/antecipa/i.test(g[0].desc || '')).map((g) => {
+// parcela que não tem cobrança futura nem veio nos últimos 45 dias foi quitada ou antecipada: sai da lista
+const LIMITE_PARC = ymd(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 45));
+const parcelas = Object.values(grupos).filter((g) => !/antecipa/i.test(g[0].desc || '') && g.some((t) => t.data >= LIMITE_PARC)).map((g) => {
   const posted = g.filter((t) => t.data <= HOJE);
   const fut = g.filter((t) => t.data > HOJE);
   const tot = g[0].parc.tot;
