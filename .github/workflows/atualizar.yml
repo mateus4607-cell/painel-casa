@@ -30,6 +30,8 @@ jobs:
         with:
           node-version: 22
       - run: node sync/buscar.mjs
+      - run: node sync/milhas.mjs
+        continue-on-error: true
       - run: node sync/gerar.mjs > /dev/null
       - run: node sync/cripto.mjs
       - run: |

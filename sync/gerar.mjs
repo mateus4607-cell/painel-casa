@@ -386,13 +386,30 @@ const entradas = (CFG.entradasPrevistas || []).filter((e) => {
   return HOJE <= ate && !tx.some((t) => t.contaTipo === 'BANK' && !t.interno && t.data >= de && t.data <= HOJE && t.valor >= e.valor * 0.9 && t.valor <= e.valor * 1.02);
 }).map((e) => ({ nome: e.nome, valor: e.valor, data: e.data < HOJE ? HOJE : e.data }));
 
+// milhas: valor de mil milhas (média de 7 dias), promoções abertas que servem para os cartões da casa e guia de uso
+const milhas = { precos: [], promos: [], guia: (CFG.milhas || {}).guia || [] };
+try {
+  const M = JSON.parse(fs.readFileSync(path.join(BASE, 'dados', 'milhas.json'), 'utf8')), origens = (CFG.milhas || {}).origens;
+  const NOME = { 'LATAM Pass': 'LATAM', Smiles: 'Smiles', 'Azul Fidelidade': 'Azul', Livelo: 'Livelo' };
+  const noDia = (s, d) => { let v = s[0][1]; for (const [k, x] of s) if (k <= d) v = x; return v; };
+  const vendas = M.promos.filter((p) => p.tipo === 'compra' && p.milheiro && NOME[p.programa] && M.precos[p.programa]);
+  milhas.em = M.em;
+  milhas.precos = Object.keys(NOME).filter((k) => M.precos[k]).map((k) => {
+    const u = M.precos[k].slice(-7), menor = vendas.filter((p) => p.programa === k).sort((a, b) => a.milheiro - b.milheiro)[0];
+    return { nome: NOME[k], valor: r2(u.reduce((s, x) => s + x[1], 0) / u.length), menor: menor ? { valor: menor.milheiro, data: menor.data } : null };
+  });
+  milhas.vendas = { total: vendas.length, abaixo: vendas.filter((p) => p.milheiro < noDia(M.precos[p.programa], p.data)).length, desde: M.promos.map((p) => p.data).sort()[0] };
+  milhas.promos = M.promos.filter((p) => p.ate >= HOJE && NOME[p.programa] && (p.tipo === 'compra' || !origens || origens.includes(p.de)))
+    .map((p) => ({ programa: NOME[p.programa], tipo: p.tipo, bonus: p.bonus, milheiro: p.milheiro, ate: p.ate, titulo: p.titulo, url: p.url }));
+} catch (e) {}
+
 const DADOS = {
   atualizado: raw.geradoEm, hoje: HOJE, salarios,
   titular: CFG.titular || null, esposa: CFG.esposa || null, repo: CFG.repo || null,
   sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken, chave: CFG.casaChave || null } : null,
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
-  entradas, feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa, metas, casa: CFG.casa || null
+  entradas, feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa, metas, casa: CFG.casa || null, milhas
 };
 fs.mkdirSync(path.join(BASE, 'app'), { recursive: true });
 fs.writeFileSync(path.join(BASE, 'app', 'dados.js'), 'window.DADOS=' + JSON.stringify(DADOS) + ';\n', 'utf8');

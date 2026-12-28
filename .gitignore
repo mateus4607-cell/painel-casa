@@ -7,6 +7,7 @@
 !/sync/buscar.mjs
 !/sync/gerar.mjs
 !/sync/cripto.mjs
+!/sync/milhas.mjs
 !/app/
 /app/dados.js
 !/empresa.enc.json
