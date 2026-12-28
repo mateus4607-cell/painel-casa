@@ -7,10 +7,15 @@ import { fileURLToPath } from 'node:url';
 
 const BASE = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SITE = 'https://milhanews.com.br', ARQ = path.join(BASE, 'dados', 'milhas.json');
+// o site às vezes não atende a nuvem na primeira: tenta até 3 vezes
 const ler = async (p) => {
-  const r = await fetch(SITE + p, { headers: { 'user-agent': 'Mozilla/5.0 (painel de milhas)' }, signal: AbortSignal.timeout(15000) });
-  if (!r.ok) throw new Error(p + ' respondeu ' + r.status);
-  return r.text();
+  for (let k = 0; ; k++) {
+    try {
+      const r = await fetch(SITE + p, { headers: { 'user-agent': 'Mozilla/5.0 (painel de milhas)' }, signal: AbortSignal.timeout(15000) });
+      if (!r.ok) throw new Error(p + ' respondeu ' + r.status);
+      return await r.text();
+    } catch (e) { if (k === 2) throw e; await new Promise((f) => setTimeout(f, 3000 * (k + 1))); }
+  }
 };
 const texto = (h) => h.replace(/<[^>]+>/g, ' ').replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(+n)).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 const iso = (s) => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(s || ''); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };

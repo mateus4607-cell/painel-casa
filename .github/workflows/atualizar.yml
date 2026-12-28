@@ -30,6 +30,13 @@ jobs:
         with:
           node-version: 22
       - run: node sync/buscar.mjs
+      # guarda a última leitura das milhas que deu certo, para quando o site não responder
+      - uses: actions/cache@v4
+        continue-on-error: true
+        with:
+          path: dados/milhas.json
+          key: milhas-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: milhas-
       - run: node sync/milhas.mjs
         continue-on-error: true
       - run: node sync/gerar.mjs > /dev/null
