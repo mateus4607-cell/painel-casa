@@ -377,13 +377,20 @@ try {
 
 const saldoContas = contas.filter((c) => c.tipo === 'BANK').map((c) => ({ nome: c.nome, cor: c.cor, saldo: c.saldo }));
 
+// entradas combinadas que não são salário (ex.: lista de presentes): somem quando o dinheiro cai na conta
+// (ou 10 dias depois da data); se atrasar, continuam previstas para hoje
+const entradas = (CFG.entradasPrevistas || []).filter((e) => {
+  const [y, m, d] = e.data.split('-').map(Number), de = ymd(new Date(y, m - 1, d - 3)), ate = ymd(new Date(y, m - 1, d + 10));
+  return HOJE <= ate && !tx.some((t) => t.contaTipo === 'BANK' && !t.interno && t.data >= de && t.data <= HOJE && t.valor >= e.valor * 0.9 && t.valor <= e.valor * 1.02);
+}).map((e) => ({ nome: e.nome, valor: e.valor, data: e.data < HOJE ? HOJE : e.data }));
+
 const DADOS = {
   atualizado: raw.geradoEm, hoje: HOJE, salarios,
   titular: CFG.titular || null, esposa: CFG.esposa || null, repo: CFG.repo || null,
   sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken, chave: CFG.casaChave || null } : null,
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
-  feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa, metas, casa: CFG.casa || null
+  entradas, feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa, metas, casa: CFG.casa || null
 };
 fs.mkdirSync(path.join(BASE, 'app'), { recursive: true });
 fs.writeFileSync(path.join(BASE, 'app', 'dados.js'), 'window.DADOS=' + JSON.stringify(DADOS) + ';\n', 'utf8');

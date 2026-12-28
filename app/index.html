@@ -238,7 +238,7 @@ function telaContas(D) {
   const antes = prox.filter((v) => v.data < c.ini);
   const fatTot = D.cartoes.reduce((s, x) => s + x.valor, 0);
   const disp = D.saldoContas.reduce((s, x) => s + x.saldo, 0) + (D.guardado || []).reduce((s, g) => s + g.valor, 0);
-  const receb = (D.salarios || []).flatMap((p) => p.prox.map((x) => ({ ...x, quem: p.quem }))).filter((x) => x.data >= hoje && x.data <= c.fim).sort((a, b) => a.data.localeCompare(b.data));
+  const receb = (D.salarios || []).flatMap((p) => p.prox.map((x) => ({ ...x, quem: p.quem }))).concat(D.entradas || []).filter((x) => x.data >= hoje && x.data <= c.fim).sort((a, b) => a.data.localeCompare(b.data));
   const receber = receb.reduce((s, x) => s + x.valor, 0);
   const sobra = disp + receber - total;
   const faltamDias = diasAte(c.fim, hoje);
@@ -247,7 +247,7 @@ function telaContas(D) {
     <h1 class="titulo">A pagar ${BRL(total)}</h1>
     <div class="frase">${prox.length} contas neste ciclo · termina em ${faltamDias} dias</div>
     <div class="kpis">
-      <div class="kpi"><small>Vai entrar no ciclo</small><span class="g" style="color:#4ADE9A">${BRL(receber)}</span><small>salários e 13º</small></div>
+      <div class="kpi"><small>Vai entrar no ciclo</small><span class="g" style="color:#4ADE9A">${BRL(receber)}</span><small>${(D.entradas || []).length ? 'salários e outras entradas' : 'salários'}</small></div>
       <div class="kpi"><small>${sobra >= 0 ? 'Sobra no fim do ciclo' : 'Falta no fim do ciclo'}</small><span class="g" style="color:${sobra >= 0 ? '#4ADE9A' : '#FF7A63'}">${BRL(Math.abs(sobra))}</span><small>contando o disponível</small></div>
       <div class="kpi"><small>Disponível agora</small><span class="g">${BRL(disp)}</span><small>contas + guardado</small></div>
       <div class="kpi"><small>Próximo ciclo</small><span class="g" style="color:#FFD166">${BRL(depois.reduce((s, v) => s + v.valor, 0))}</span><small>já previsto até agora</small></div>
@@ -264,13 +264,13 @@ function telaContas(D) {
     passos.push({ dia, tira, falta, totDia, daConta, contas: cs2 });
   }
   const plano = passos.map((p) => `<div class="li"><div class="dbox" style="background:#F4F2EE"><div class="g">${p.dia.slice(8)}</div><span>${MES[+p.dia.slice(5, 7) - 1]}</span></div>
-      <div class="tx"><b>${p.tira > 0.005 ? 'Tirar ' + BRL(p.tira) : 'Cofrinho já usado'}</b><small style="white-space:normal">${p.contas.map((v) => esc(v.nome.replace(/^Fatura /, '')) + ' ' + BRL(v.valor)).join(' + ')}${p.contas.length > 1 ? ' = ' + BRL(p.totDia) : ''}${p.daConta > 0.005 ? '. Dos salários saem ' + BRL(p.daConta) : ''}</small></div>
+      <div class="tx"><b>${p.tira > 0.005 ? 'Tirar ' + BRL(p.tira) : 'Cofrinho já usado'}</b><small style="white-space:normal">${p.contas.map((v) => esc(v.nome.replace(/^Fatura /, '')) + ' ' + BRL(v.valor)).join(' + ')}${p.contas.length > 1 ? ' = ' + BRL(p.totDia) : ''}${p.daConta > 0.005 ? '. Do que já entrou saem ' + BRL(p.daConta) : ''}</small></div>
       ${p.falta > 0.005 ? `<div class="vv"><b style="color:#C2412D">${BRL(p.falta)}</b><small>ainda falta</small></div>` : '<div class="vv"><b style="color:#1E9E62">coberto</b></div>'}</div>`).join('');
   const listaCiclo = prox.map((v) => linhaVenc(v, hoje)).join('');
   const vaiDar = `<div style="display:flex;flex-direction:column;gap:6px;font-size:15px">
       <div style="display:flex;justify-content:space-between"><span class="mute">Nas contas</span><span class="r">${BRL(emContas)}</span></div>
       ${(D.guardado || []).filter((g) => g.valor >= 1).map((g) => `<div style="display:flex;justify-content:space-between"><span class="mute">+ ${esc(g.nome)} (${esc(g.banco)})</span><span class="r" style="color:#1E9E62">+ ${BRL(g.valor)}</span></div>`).join('')}
-      ${receb.map((x) => `<div style="display:flex;justify-content:space-between"><span class="mute">+ ${dm(x.data)} ${esc(x.nome)} (${esc(x.quem)})${x.estimado ? '*' : ''}</span><span class="r" style="color:#1E9E62">+ ${BRL(x.valor)}</span></div>`).join('')}
+      ${receb.map((x) => `<div style="display:flex;justify-content:space-between"><span class="mute">+ ${dm(x.data)} ${esc(x.nome)}${x.quem ? ' (' + esc(x.quem) + ')' : ''}${x.estimado ? '*' : ''}</span><span class="r" style="color:#1E9E62">+ ${BRL(x.valor)}</span></div>`).join('')}
       <div style="display:flex;justify-content:space-between"><span class="mute">− Contas do ciclo</span><span class="r" style="color:#C2412D">− ${BRL(total)}</span></div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid #DDD8CF;padding-top:8px" class="g"><span style="font-size:17px">${sobra >= 0 ? 'Sobra' : 'Faltaria'}</span><span style="font-size:22px;color:${sobra >= 0 ? '#1E9E62' : '#C2412D'}">${BRL(Math.abs(sobra))}</span></div>
       <span class="mute">${receb.some((x) => x.estimado) ? '* 13º estimado. ' : ''}Não conta gastos novos até o fim do ciclo.</span></div>`;
