@@ -82,6 +82,20 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
 .tabbar button{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:#8A9099;min-height:50px;padding:4px 0}
 .tabbar button[aria-current=page]{color:#15181C}
 .tabbar svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* metas e mercado */
+.mitem{display:flex;align-items:center;border-top:1px solid #EFECE6}
+.mitem:first-of-type{border-top:0}
+.mitem .ck{flex:1;min-width:0;display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 0;border:0;background:none;font:inherit;font-size:16.5px;color:#15181C;text-align:left}
+.mitem .ck i{flex:none;width:26px;height:26px;border-radius:13px;border:2px solid #A9AFB7;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:15px;color:#fff}
+.mitem .ck[aria-checked=true] i{background:#1E9E62;border-color:#1E9E62}
+.mitem .ck[aria-checked=true] span{color:#5F6670;text-decoration:line-through}
+.mitem .x{flex:none;width:44px;height:44px;border:0;background:none;color:#5F6670;font-size:20px}
+.setor{font-size:13px;font-weight:700;color:#5F6670;margin:14px 0 2px}
+.setor:first-child{margin-top:0}
+.meta{padding:12px 0;border-top:1px solid #EFECE6}
+.meta:first-of-type{border-top:0}
+.meta .bar{margin:7px 0 6px}
+.tabbar button{font-size:10.5px}
 /* empresa */
 .btn{min-height:48px;padding:0 18px;border-radius:14px;border:0;background:#15181C;color:#fff;font-weight:700;font-size:16px;width:100%}
 .btn.sec{background:#fff;color:#15181C;border:1px solid #D5D0C6}
@@ -125,8 +139,9 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
   <button data-t="inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
   <button data-t="contas"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 15l2 2 4-4"/></svg>Pagamentos</button>
   <button data-t="cartoes"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></svg>Cartões</button>
-  <button data-t="salarios"><svg viewBox="0 0 24 24"><path d="M12 2v20M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>Salários</button>
   <button data-t="gastos"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Gastos</button>
+  <button data-t="metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Metas</button>
+  <button data-t="mercado"><svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 7H6"/><circle cx="9" cy="19.5" r="1.3"/><circle cx="16" cy="19.5" r="1.3"/></svg>Mercado</button>
 </div></nav>
 
 <input type="file" id="arq" accept=".ofx,.OFX,.csv,.CSV,.txt,application/x-ofx,text/csv" hidden>
@@ -310,11 +325,13 @@ function telaCartoes(D) {
     + (st.open ? '<button class="btn sec" id="limpar">Ver parcelas de todos os cartões</button>' : '');
 }
 
+const abasGastos = (a) => `<div class="seg" style="display:flex;background:#E9E5DD">${[['gastos', 'Gastos'], ['salarios', 'Salários']].map(([k, n]) => `<button data-ir="${k}" aria-pressed="${k === a}" style="flex:1;color:${k === a ? '' : '#4A5058'}">${n}</button>`).join('')}</div>`;
+
 function telaSalarios(D) {
   const sal = D.salarios || [];
   const tot = sal.reduce((a, p) => a + p.liquido, 0);
   $('topo').innerHTML = `<h1 class="titulo" style="color:#4ADE9A">${BRL(tot)}</h1><div class="frase">renda líquida do casal por mês</div>`;
-  return sal.map((p) => card(esc(p.quem), esc(p.conta || ''), `
+  return abasGastos('salarios') + sal.map((p) => card(esc(p.quem), esc(p.conta || ''), `
       <div style="display:flex;justify-content:space-between;font-size:15px;padding:3px 0"><span class="mute">Bruto</span><span class="r">${BRL(p.bruto)}</span></div>
       ${p.descontos.map((d) => `<div style="display:flex;justify-content:space-between;font-size:15px;padding:3px 0"><span class="mute">− ${esc(d.nome)}</span><span class="r" style="color:${d.valor ? '#C2412D' : '#8A9099'}">${d.valor ? '− ' + BRL(d.valor) : 'isento'}</span></div>`).join('')}
       <div style="display:flex;justify-content:space-between;border-top:1px solid #DDD8CF;padding-top:8px;margin-top:4px" class="g"><span style="font-size:18px">Líquido</span><span style="font-size:24px;color:#1E9E62">${BRL(p.liquido)}</span></div>
@@ -329,7 +346,7 @@ function telaGastos(D) {
   const cmx = Math.max(...m.cats.map((c) => c.valor), 1);
   const cats = m.cats.slice(0, 10).map((c) => `<div style="padding:7px 0"><div style="display:flex;justify-content:space-between;font-size:14.5px;margin-bottom:4px"><span>${esc(c.cat)}</span><span class="r">${BRL(c.valor)}</span></div><div class="bar"><i style="width:${c.valor / cmx * 100}%;background:#2F5BFF"></i></div></div>`).join('');
   const saldos = D.saldoContas.map((s) => `<div class="li"><span class="dot" style="background:${s.cor}"></span><div class="tx"><b>${esc(s.nome)}</b></div><div class="vv"><b>${BRL(s.saldo)}</b></div></div>`).join('');
-  return card('Por categoria', '', cats)
+  return abasGastos('gastos') + card('Por categoria', '', cats)
     + card('Movimentações', D.feed.length + ' recentes', D.feed.slice(0, st.todas ? 99 : 12).map((f) => linhaMov(f, hoje, false)).join('') + (!st.todas && D.feed.length > 12 ? '<button class="mais" data-acao="todas">Ver mais ' + (D.feed.length - 12) + ' →</button>' : ''))
     + card('Guardado', BRL((D.guardado || []).reduce((s, g) => s + g.valor, 0)), (D.guardado || []).map((g) => `<div class="li"><span class="ic" style="background:#E3F7EC">💰</span><div class="tx"><b>${esc(g.nome)}</b><small>${esc(g.banco)}${g.rende ? ' · rende ' + esc(g.rende) : ''}</small></div><div class="vv"><b>${BRL(g.valor)}</b></div></div>`).join('') || '<p class="mute">Nada guardado em cofrinhos.</p>')
     + card('Saldo nas contas', '', saldos)
@@ -889,8 +906,149 @@ document.addEventListener('input', (e) => {
   if (e.target.id === 'fqtd' || e.target.id === 'fpreco') contaForm();
 });
 
+// ---------- casa: lista de mercado e limites das metas, iguais nos dois celulares ----------
+const CASAK = 'fin.casa', CASAPEND = 'fin.casa.pend';
+const SETORES = [
+  ['Padaria e frios', /p[aã]o|queijo|requeij|manteiga|peru|salam|presunto|iogurte|leite|nata|margarina|ovo/i],
+  ['Carnes', /carne|frango|su[ií]n|f[ií]gado|peixe|lingui|hamb[uú]rguer|mistura|bacon/i],
+  ['Hortifruti', /cebola|br[oó]colis|couve|lim[aã]o|alho|tomate|batata(?! (palha|cong))|banana|ma[cç][aã]|alface|cenoura|fruta/i],
+  ['Limpeza e cozinha', /detergente|c[aâ]ndida|papel (toalha|alum|insul|mant)|sab[aã]o|esponja|amaciante|desinfet|saco|lixo/i],
+  ['Higiene', /papel higi|pasta de dente|sabonete|desodorante|absorvente|shampoo|condicionador|escova|fio dental/i]
+];
+const setorDe = (n) => /creme de leite|papel manteiga/i.test(n) ? (/papel/i.test(n) ? 'Limpeza e cozinha' : 'Mercearia') : /p[aã]o de hamb/i.test(n) ? 'Padaria e frios' : /papel higi/i.test(n) ? 'Higiene' : /congelad/i.test(n) ? 'Congelados' : (SETORES.find((s) => s[1].test(n)) || ['Mercearia'])[0];
+const ORDEM = ['Hortifruti', 'Carnes', 'Padaria e frios', 'Mercearia', 'Congelados', 'Limpeza e cozinha', 'Higiene'];
+let CASA = null, casaMudou = false, casaEstado = '', casaTimer = null, casaOcupado = false, casaDeNovo = false, casaPrev = null;
+try { CASA = JSON.parse(localStorage.getItem(CASAK) || 'null'); casaMudou = localStorage.getItem(CASAPEND) === '1'; } catch (e) {}
+if (!CASA || !Array.isArray(CASA.itens)) CASA = { itens: [], metas: [], apagados: {} };
+function mesclarCasa(a, b) {
+  const apag = { ...(a.apagados || {}) };
+  for (const [k, t] of Object.entries(b.apagados || {})) apag[k] = Math.max(apag[k] || 0, t);
+  const un = (x, y) => { const m = new Map(); for (const it of [...(x || []), ...(y || [])]) { const o = m.get(it.id); if (!o || (it.ts || 0) > (o.ts || 0)) m.set(it.id, it); } return [...m.values()].filter((it) => !apag[it.id] || (it.ts || 0) > apag[it.id]).sort((p, q) => p.id < q.id ? -1 : 1); };
+  return { itens: un(a.itens, b.itens), metas: un(a.metas, b.metas), apagados: Object.fromEntries(Object.entries(apag).sort()) };
+}
+const guardarCasa = () => { try { localStorage.setItem(CASAK, JSON.stringify(CASA)); localStorage.setItem(CASAPEND, casaMudou ? '1' : '0'); } catch (e) {} };
+function salvarCasa(nova) {
+  CASA = nova; casaMudou = true; guardarCasa(); render();
+  clearTimeout(casaTimer); casaTimer = setTimeout(casaSincronizar, 1200);
+}
+async function casaSincronizar() {
+  const s = window.DADOS && window.DADOS.sync;
+  if (!s || !s.token || !s.chave) { casaEstado = 'local'; return; }
+  if (casaOcupado) { casaDeNovo = true; return; }
+  casaOcupado = true;
+  const url = 'https://api.github.com/repos/' + s.repo + '/contents/casa.enc.json', h = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + s.token };
+  const antesEst = casaEstado;
+  try {
+    for (let tent = 0; tent < 3; tent++) {
+      const r = await fetch(url + '?ref=dados', { headers: h, cache: 'no-store' });
+      let sha;
+      if (r.ok) {
+        const j = await r.json(); sha = j.sha;
+        const remoto = await decifrar(JSON.parse(atob(j.content.replace(/\s/g, ''))), s.chave), antes = JSON.stringify(CASA);
+        CASA = mesclarCasa(CASA, remoto);
+        if (JSON.stringify(CASA) !== antes) { guardarCasa(); if (st.view === 'casal' && ['mercado', 'metas'].includes(st.tab)) redesenhar(); }
+      } else if (r.status !== 404) throw new Error('nuvem ' + r.status);
+      if (!casaMudou && r.ok) { casaEstado = 'ok'; break; }
+      const enviado = JSON.stringify(CASA);
+      const corpo = { message: 'Casa atualizada', content: btoa(JSON.stringify(await cifrar(CASA, s.chave))), branch: 'dados' }; if (sha) corpo.sha = sha;
+      const p = await fetch(url, { method: 'PUT', headers: h, body: JSON.stringify(corpo) });
+      if (p.ok) { if (JSON.stringify(CASA) === enviado) casaMudou = false; else casaDeNovo = true; guardarCasa(); casaEstado = 'ok'; break; }
+      if (p.status !== 409 && p.status !== 422) throw new Error('envio ' + p.status);
+    }
+  } catch (e) { casaEstado = 'erro'; }
+  finally {
+    casaOcupado = false;
+    if (casaDeNovo) { casaDeNovo = false; setTimeout(casaSincronizar, 500); }
+    if (antesEst !== casaEstado && st.view === 'casal' && st.tab === 'mercado') redesenhar();
+  }
+}
+// a primeira lista vem junto com os dados (criptografada); o que for mexido no app é mais novo e vale mais
+function casaDosDados(D) {
+  if (!D.casa) return;
+  const n = mesclarCasa(CASA, D.casa);
+  if (JSON.stringify(n) !== JSON.stringify(CASA)) { CASA = n; guardarCasa(); }
+}
+const limiteDe = (g) => { const m = CASA.metas.find((x) => x.id === g.id); return m ? m.limite : g.limite; };
+
+function telaMercado(D) {
+  const falta = CASA.itens.filter((i) => !i.ok), tem = CASA.itens.filter((i) => i.ok);
+  const g = D.metas && D.metas.grupos.find((x) => x.id === 'mercado');
+  const resta = g && D.hoje.slice(0, 7) >= D.metas.inicio ? limiteDe(g) - g.gasto : null;
+  $('topo').innerHTML = `<h1 class="titulo">${falta.length === 0 ? 'Tudo comprado' : falta.length === 1 ? 'Falta 1 item' : 'Faltam ' + falta.length + ' itens'}</h1><div class="frase">${resta == null ? 'lista de mercado do casal' : resta >= 0 ? 'ainda dá para gastar <b style="color:#4ADE9A">' + BRL(resta) + '</b> em mercado este mês' : 'mercado passou <b style="color:#FF7A63">' + BRL(-resta) + '</b> da meta do mês'}</div>`;
+  const linha = (i) => `<div class="mitem"><button class="ck" data-m="marcar" data-id="${esc(i.id)}" role="checkbox" aria-checked="${!!i.ok}"><i>${i.ok ? '✓' : ''}</i><span>${esc(i.nome)}</span></button><button class="x" data-m="apagar" data-id="${esc(i.id)}" aria-label="Apagar ${esc(i.nome)}">×</button></div>`;
+  const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
+  const lista = ORDEM.map((s) => { const l = falta.filter((i) => setorDe(i.nome) === s).sort(porNome); return l.length ? `<div class="setor">${s}</div>` + l.map(linha).join('') : ''; }).join('');
+  const est = casaEstado === 'ok' ? '☁ Sincronizado com o outro celular' : casaEstado === 'erro' ? 'Sem conexão: a lista está salva aqui e sincroniza quando a internet voltar' : 'Salvo neste aparelho';
+  return `<form id="mform" style="display:flex;gap:8px"><input class="cin" id="mnovo" autocomplete="off" enterkeyhint="done" placeholder="Adicionar item" aria-label="Adicionar item" style="flex:1;min-width:0"><button class="btn" type="submit" style="width:auto">Adicionar</button></form>`
+    + card('Comprar', falta.length ? 'toque quando pegar' : '', lista || '<p class="mute">Nada para comprar agora.</p>')
+    + (tem.length ? card('Já temos', 'toque quando acabar', (st.temos ? tem.sort(porNome).map(linha).join('') : '') + `<button class="mais" data-m="temos">${st.temos ? 'Esconder' : 'Ver os ' + tem.length + ' itens →'}</button>`) : '')
+    + `<p class="mute" style="margin:0 4px">${est}</p>`;
+}
+
+function telaMetas(D) {
+  const M = D.metas; if (!M) return '<p class="mute">Metas ainda não configuradas.</p>';
+  const mes = D.hoje.slice(0, 7), vale = mes >= M.inicio, mm = +mes.slice(5), dia = +D.hoje.slice(8), ult = new Date(+mes.slice(0, 4), mm, 0).getDate();
+  const gs = M.grupos.map((g) => ({ ...g, limite: limiteDe(g) }));
+  const G = gs.reduce((s, g) => s + g.gasto, 0), L = gs.reduce((s, g) => s + g.limite, 0);
+  $('topo').innerHTML = vale
+    ? `<h1 class="titulo" style="color:${G <= L ? '#4ADE9A' : '#FF7A63'}">${BRL(Math.abs(L - G))}</h1><div class="frase">${G <= L ? 'ainda dentro das metas de ' : 'acima das metas de '}${MESL[mm - 1]} · ${ult - dia === 0 ? 'último dia' : 'faltam ' + (ult - dia) + ' dias'}</div>`
+    : `<h1 class="titulo">${BRL(L)}</h1><div class="frase">é o limite por mês a partir de ${MESL[+M.inicio.slice(5) - 1]}. Abaixo, como ${MESL[mm - 1]} teria ficado.</div>`;
+  const linhas = gs.map((g) => {
+    const p = g.limite ? g.gasto / g.limite * 100 : 100, passou = g.gasto > g.limite, ritmo = !passou && vale && p > dia / ult * 100 + 10;
+    const cor = passou ? '#C0392B' : ritmo ? '#C27C0E' : '#1E9E62';
+    return `<div class="meta"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:baseline"><b>${esc(g.nome)}</b><span class="r" style="margin-left:auto"><b>${BRL(g.gasto)}</b> <span class="mute">de ${BRL(g.limite)}</span></span></div>
+      <div class="bar"><i style="width:${Math.min(100, p)}%;background:${cor}"></i></div>
+      <div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13.5px"><span style="color:${cor};font-weight:600">${passou ? 'passou ' + BRL(g.gasto - g.limite) : ritmo ? 'gastando rápido · restam ' + BRL(g.limite - g.gasto) : 'restam ' + BRL(g.limite - g.gasto)}</span><span class="mute">mês passado ${BRL(g.ant)}</span></div>
+      ${st.meta === g.id ? `<div style="display:flex;align-items:center;gap:10px;margin:10px 0 4px"><label for="mlim" class="mute">Limite por mês</label><input class="cin" id="mlim" data-id="${g.id}" inputmode="decimal" value="${precoTxt(g.limite)}" style="width:130px"></div>${g.itens.map((i) => `<div style="display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dm(i.data)} · ${esc(i.titulo)}</span><span class="r">${BRL(i.valor)}</span></div>`).join('')}` : ''}
+      <button class="mais" data-m="meta" data-id="${g.id}">${st.meta === g.id ? 'Fechar' : 'Ver gastos e mudar limite →'}</button></div>`;
+  }).join('');
+  const mAno = (s) => MESL[+s.slice(5) - 1] + '/' + s.slice(0, 4);
+  const novas = M.novas.length ? M.novas.map((n) => `<div class="li"><div class="tx"><b>${esc(n.titulo)}</b><small>${n.tot}x</small></div><div class="vv"><b>${BRL(n.valor)}/mês</b></div></div>`).join('') : '<p class="mute" style="margin:0">Nenhuma compra parcelada nova neste mês.</p>';
+  const porFim = {}; for (const p of D.parcelas) (porFim[p.fim] = porFim[p.fim] || []).push(p);
+  const alivio = Object.keys(porFim).sort().map((f) => `<div class="li"><div class="tx"><b>Depois de ${mAno(f)}</b><small style="white-space:normal">termina: ${porFim[f].map((p) => esc(p.item)).join(', ')}</small></div><div class="vv"><b style="color:#1E9E62">+ ${BRL(porFim[f].reduce((s, p) => s + p.mensal, 0))}</b><small>por mês</small></div></div>`).join('');
+  const R = M.reserva, tem = R ? (D.guardado || []).filter((x) => x.nome === R.cofrinho).reduce((s, x) => s + x.valor, 0) : 0;
+  return card(vale ? 'Limites do mês' : 'Limites por mês', '', linhas)
+    + card('Sem novas parcelas até ' + mAno(M.semNovasAte), '', novas)
+    + (alivio ? card('Quando o mês alivia', '', alivio) : '')
+    + (R ? card('Reserva de emergência', 'meta ' + BRL(R.alvo), `<div class="bar" style="margin-bottom:8px"><i style="width:${Math.min(100, tem / R.alvo * 100)}%;background:#1E9E62"></i></div><p class="mute" style="margin:0">${BRL(tem)} no cofrinho "${esc(R.cofrinho)}". A meta cobre um mês de casa e empréstimo.</p>`) : '')
+    + '<p class="mute" style="margin:0 4px">Os gastos seguem o que os bancos enviam e podem demorar um ou dois dias.</p>';
+}
+document.addEventListener('submit', (e) => {
+  if (e.target.id !== 'mform') return; e.preventDefault();
+  const nome = $('mnovo').value.trim().replace(/\s+/g, ' ').slice(0, 80); if (!nome) return;
+  const chaveN = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), ja = CASA.itens.find((i) => chaveN(i.nome) === chaveN(nome));
+  const bonito = nome[0].toUpperCase() + nome.slice(1);
+  if (ja && !ja.ok) toast(ja.nome + ' já está na lista');
+  salvarCasa({ ...CASA, itens: ja ? CASA.itens.map((i) => i.id === ja.id ? { ...i, ok: false, ts: Date.now() } : i) : [...CASA.itens, { id: uid(), nome: bonito, ok: false, ts: Date.now() }] });
+  $('mnovo').focus();
+});
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-m]'); if (!b) return;
+  const id = b.dataset.id, a = b.dataset.m;
+  if (a === 'temos') { st.temos = !st.temos; render(); }
+  if (a === 'meta') { st.meta = st.meta === id ? null : id; render(); }
+  if (a === 'marcar') salvarCasa({ ...CASA, itens: CASA.itens.map((i) => i.id === id ? { ...i, ok: !i.ok, ts: Date.now() } : i) });
+  if (a === 'apagar') {
+    casaPrev = CASA.itens.find((i) => i.id === id); if (!casaPrev) return;
+    salvarCasa({ ...CASA, itens: CASA.itens.filter((i) => i.id !== id), apagados: { ...CASA.apagados, [id]: Date.now() } });
+    document.querySelectorAll('.toast').forEach((t) => t.remove());
+    const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.style.cssText = 'display:flex;align-items:center;gap:12px';
+    d.innerHTML = `<span>${esc(casaPrev.nome)} apagado</span><button style="border:0;border-radius:9px;background:#FFD166;color:#15181C;font-weight:700;min-height:36px;padding:0 12px">Desfazer</button>`;
+    const volta = casaPrev;
+    d.querySelector('button').onclick = () => { d.remove(); const ap = { ...CASA.apagados }; delete ap[volta.id]; salvarCasa({ ...CASA, apagados: ap, itens: [...CASA.itens, { ...volta, ts: Date.now() + 1 }] }); };
+    document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
+  }
+});
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'mlim') return;
+  const v = numBR(e.target.value), id = e.target.dataset.id; if (!(v > 0)) { toast('Digite um valor maior que zero'); return; }
+  salvarCasa({ ...CASA, metas: [...CASA.metas.filter((m) => m.id !== id), { id, limite: Math.round(v * 100) / 100, ts: Date.now() }] }); toast('Limite salvo');
+});
+// com a lista aberta, busca o que o outro celular marcou
+setInterval(() => { if (!document.hidden && st.view === 'casal' && st.tab === 'mercado') casaSincronizar(); }, 20000);
+
 // ---------- montagem ----------
-const TELAS = { inicio: telaInicio, contas: telaContas, cartoes: telaCartoes, salarios: telaSalarios, gastos: telaGastos };
+const TELAS = { metas: telaMetas, mercado: telaMercado,  inicio: telaInicio, contas: telaContas, cartoes: telaCartoes, salarios: telaSalarios, gastos: telaGastos };
 // extrato da empresa que vem junto com os dados (importado pelo PC)
 function empresaDosDados() {
   const e = window.DADOS && window.DADOS.empresa;
@@ -902,15 +1060,15 @@ function empresaDosDados() {
 }
 function render() {
   const D = window.DADOS; if (!D) return;
-  empresaDosDados();
+  empresaDosDados(); casaDosDados(D);
   document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st.view));
-  document.querySelectorAll('#tabbar button').forEach((b) => { if (b.dataset.t === st.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('#tabbar button').forEach((b) => { if (b.dataset.t === (st.tab === 'salarios' ? 'gastos' : st.tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('tabbar').style.display = st.view === 'casal' ? '' : 'none';
   aplicarPix();
   $('sub').textContent = `Atualizado ${dm(D.atualizado.slice(0, 10))} às ${D.atualizado.slice(11, 16)}`;
   $('corpo').innerHTML = st.view === 'empresa' ? telaEmpresa(D) : st.view === 'cobranca' ? telaCobranca(D) : (TELAS[st.tab] || telaInicio)(D);
 }
-const irPara = (t) => { st.tab = t; st.open = null; try { localStorage.setItem('fin.tab', t); } catch (e) {} render(); window.scrollTo(0, 0); };
+const irPara = (t) => { st.tab = t; st.open = null; if (t === 'mercado' || t === 'metas') casaSincronizar(); try { localStorage.setItem('fin.tab', t); } catch (e) {} render(); window.scrollTo(0, 0); };
 $('tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) irPara(b.dataset.t); });
 $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.view = b.dataset.v; if (st.view === 'cobranca') { cs.tela = 'lista'; cobSincronizar(); } try { localStorage.setItem('fin.view', st.view); } catch (x) {} render(); window.scrollTo(0, 0); });
 document.addEventListener('click', (e) => {
@@ -932,7 +1090,7 @@ async function carregar(mostrarErro) {
     const r = await fetch('dados.enc.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('sem-dados');
     window.DADOS = await decifrar(await r.json(), senhaAtual);
-    lock.style.display = 'none'; render(); carregarEmpresa(); cobSincronizar(); return true;
+    lock.style.display = 'none'; render(); carregarEmpresa(); cobSincronizar(); casaSincronizar(); return true;
   } catch (err) {
     if (mostrarErro) $('lockmsg').textContent = err.message === 'sem-dados' ? 'Sem conexão ou dados ainda não publicados.' : 'Senha incorreta.';
     return false;
@@ -958,7 +1116,7 @@ const atualizar = () => {
   else if (senhaAtual && !document.hidden) carregar(false);
 };
 setInterval(atualizar, 300000);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { atualizar(); cobSincronizar(); } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { atualizar(); cobSincronizar(); casaSincronizar(); } });
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js');
 }
 </script>

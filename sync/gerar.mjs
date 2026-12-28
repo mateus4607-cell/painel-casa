@@ -192,9 +192,34 @@ const parcelas = Object.values(grupos).filter((g) => !/antecipa/i.test(g[0].desc
   const atual = ns.length ? Math.max(...ns) : Math.min(...fut.map((t) => t.parc.n)) - 1;
   const faltam = Math.max(0, tot - atual);
   const mensal = Math.abs(g[0].valor);
-  const fim = addMes(HOJE.slice(0, 8) + '01', faltam).slice(0, 7);
-  return { item: g[0].titulo, cartao: g[0].contaNome, cor: g[0].cor, n: atual, tot, faltam, mensal: r2(mensal), restante: r2(mensal * faltam), fim, compra: g[0].parc.compra };
+  const fim = fut.length ? fut.map((t) => t.data).sort().pop().slice(0, 7) : addMes(HOJE.slice(0, 8) + '01', faltam).slice(0, 7);
+  const ap = (CFG.apelidosParcela || []).find((a) => a.cartao === g[0].contaNome && a.valor === r2(mensal) && a.tot === tot);
+  return { item: ap ? ap.nome : g[0].titulo, cartao: g[0].contaNome, cor: g[0].cor, n: atual, tot, faltam, mensal: r2(mensal), restante: r2(mensal * faltam), fim, compra: g[0].parc.compra };
 }).filter((p) => p.faltam > 0).sort((a, b) => b.restante - a.restante);
+
+// ---------- metas do mês ----------
+const grupoMeta = (t) => {
+  const d = t.desc || '';
+  if (/singularloj/i.test(d)) return null; // loja que o banco classifica como restaurante
+  if (/spotify|youtube|amazonprime|melimais|ifood club|wellhub|cartao de todos|anthropic|apple\.com|netflix|claro celular/i.test(d)) return 'assinaturas';
+  if (/posto|shell|99 ?ride|uber|\*99|^pop \d|rede n brasil|^progresso +ju/i.test(d) || ['Combustível', 'Uber e táxi', 'Transporte', 'Estacionamento', 'Pedágio'].includes(t.cat)) return 'transporte';
+  if (/tauste|fort atac|assai|irmaos boa|\bmaxi\b|supermercad|mercado veneza|rede market|quitanda|coopercica/i.test(d)) return 'mercado';
+  if (/^ifd|ifood|burger/i.test(d) || ['Restaurante', 'Comida', 'iFood e delivery'].includes(t.cat)) return 'restaurante';
+  if (t.cat === 'Mercado' && !/jeep|mercado\*|mercado ?livre/i.test(d)) return 'mercado';
+  return null;
+};
+const metas = CFG.metas ? (() => {
+  const gasto = (id, lista) => lista.filter((t) => t.valor < 0 && grupoMeta(t) === id);
+  const ant = tx.filter((t) => t.data.startsWith(mesAnt) && !t.interno);
+  const soma = (l) => r2(l.reduce((s, t) => s - t.valor, 0));
+  return {
+    inicio: CFG.metas.inicio,
+    grupos: CFG.metas.grupos.map((g) => { const l = gasto(g.id, doMes); return { ...g, gasto: soma(l), ant: soma(gasto(g.id, ant)),
+      itens: l.sort((a, b) => b.data.localeCompare(a.data)).slice(0, 8).map((t) => ({ titulo: t.titulo, valor: r2(-t.valor), data: t.data })) }; }),
+    novas: Object.values(grupos).map((g) => g[0]).filter((t) => t.parc.compra.startsWith(MES) && !/antecipa/i.test(t.desc || '')).map((t) => ({ titulo: t.titulo, valor: r2(Math.abs(t.valor)), tot: t.parc.tot })),
+    semNovasAte: CFG.metas.semNovasAte, reserva: CFG.metas.reserva
+  };
+})() : null;
 
 // ---------- custos fixos ----------
 const FIXOS = CFG.fixos.map((f) => ({ ...f, re: new RegExp(f.re, 'i') }));
@@ -355,10 +380,10 @@ const saldoContas = contas.filter((c) => c.tipo === 'BANK').map((c) => ({ nome: 
 const DADOS = {
   atualizado: raw.geradoEm, hoje: HOJE, salarios,
   titular: CFG.titular || null, esposa: CFG.esposa || null, repo: CFG.repo || null,
-  sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken } : null,
+  sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken, chave: CFG.casaChave || null } : null,
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
-  feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa
+  feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa, metas, casa: CFG.casa || null
 };
 fs.mkdirSync(path.join(BASE, 'app'), { recursive: true });
 fs.writeFileSync(path.join(BASE, 'app', 'dados.js'), 'window.DADOS=' + JSON.stringify(DADOS) + ';\n', 'utf8');
