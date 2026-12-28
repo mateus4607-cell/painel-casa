@@ -1,0 +1,29 @@
+# Aviso rápido: roda quando um celular grava a Cobrança ou o próprio cadastro de avisos no ramo "dados".
+# O GitHub usa a cópia que está no ramo "dados"; esta aqui, na main, permite rodar pelo botão. Mudou uma, mude a outra.
+name: avisos
+on:
+  workflow_dispatch:
+  push:
+    branches: [dados]
+    paths: [cobranca.enc.json, avisos.enc.json]
+permissions:
+  contents: read
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      TZ: America/Sao_Paulo
+      FIN_CONFIG: ${{ secrets.FIN_CONFIG }}
+      APP_SENHA: ${{ secrets.APP_SENHA }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node sync/avisos.mjs rapido
