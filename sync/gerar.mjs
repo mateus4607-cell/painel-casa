@@ -74,6 +74,8 @@ for (const b of raw.bancos) {
   contas.push(conta);
   for (const t of b.transacoes || []) {
     const d = (t.creditCardMetadata && t.creditCardMetadata.purchaseDate && t.creditCardMetadata.installmentNumber > 1 ? t.date : t.date).slice(0, 10);
+    // compra devolvida que o banco ainda lista como parcela futura
+    if ((CFG.comprasDevolvidas || []).some((x) => x.cartao === conta.nome && d >= x.desde && new RegExp(x.desc, 'i').test(t.description || ''))) continue;
     const valor = conta.tipo === 'CREDIT' ? -t.amount : t.amount;
     tx.push({
       id: t.id, conta: conta.id, banco: b.banco, contaTipo: conta.tipo, contaNome: conta.nome, cor: conta.cor,
