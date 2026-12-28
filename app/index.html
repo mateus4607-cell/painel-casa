@@ -252,16 +252,32 @@ function telaContas(D) {
       <div class="kpi"><small>Disponível agora</small><span class="g">${BRL(disp)}</span><small>contas + guardado</small></div>
       <div class="kpi"><small>Próximo ciclo</small><span class="g" style="color:#FFD166">${BRL(depois.reduce((s, v) => s + v.valor, 0))}</span><small>já previsto até agora</small></div>
     </div>`;
+  // dia a dia: usa o que há nas contas e os salários; o que faltar sai do cofrinho, até ele acabar
+  const emContas = D.saldoContas.reduce((s, x) => s + x.saldo, 0);
+  let caixa = emContas, cofre = (D.guardado || []).reduce((s, g) => s + g.valor, 0);
+  const cofreIni = cofre, passos = [];
+  for (const dia of [...new Set([...prox, ...receb].map((x) => x.data))].sort()) {
+    caixa += receb.filter((x) => x.data === dia).reduce((s, x) => s + x.valor, 0);
+    const cs2 = prox.filter((v) => v.data === dia); caixa -= cs2.reduce((s, v) => s + v.valor, 0);
+    if (caixa >= -0.005) continue;
+    const tira = Math.min(cofre, -caixa), falta = -caixa - tira; cofre -= tira; caixa = 0;
+    passos.push({ dia, tira, falta, nomes: cs2.map((v) => v.nome.replace(/^Fatura /, '')).join(', ') });
+  }
+  const plano = passos.map((p) => `<div class="li"><div class="dbox" style="background:#F4F2EE"><div class="g">${p.dia.slice(8)}</div><span>${MES[+p.dia.slice(5, 7) - 1]}</span></div>
+      <div class="tx"><b>${p.tira > 0.005 ? 'Tirar ' + BRL(p.tira) : 'Cofrinho já usado'}</b><small style="white-space:normal">para ${esc(p.nomes)}</small></div>
+      ${p.falta > 0.005 ? `<div class="vv"><b style="color:#C2412D">${BRL(p.falta)}</b><small>ainda falta</small></div>` : '<div class="vv"><b style="color:#1E9E62">coberto</b></div>'}</div>`).join('');
   const listaCiclo = prox.map((v) => linhaVenc(v, hoje)).join('');
   const vaiDar = `<div style="display:flex;flex-direction:column;gap:6px;font-size:15px">
-      <div style="display:flex;justify-content:space-between"><span class="mute">Disponível agora</span><span class="r">${BRL(disp)}</span></div>
+      <div style="display:flex;justify-content:space-between"><span class="mute">Nas contas</span><span class="r">${BRL(emContas)}</span></div>
+      ${(D.guardado || []).filter((g) => g.valor >= 1).map((g) => `<div style="display:flex;justify-content:space-between"><span class="mute">+ ${esc(g.nome)} (${esc(g.banco)})</span><span class="r" style="color:#1E9E62">+ ${BRL(g.valor)}</span></div>`).join('')}
       ${receb.map((x) => `<div style="display:flex;justify-content:space-between"><span class="mute">+ ${dm(x.data)} ${esc(x.nome)} (${esc(x.quem)})${x.estimado ? '*' : ''}</span><span class="r" style="color:#1E9E62">+ ${BRL(x.valor)}</span></div>`).join('')}
       <div style="display:flex;justify-content:space-between"><span class="mute">− Contas do ciclo</span><span class="r" style="color:#C2412D">− ${BRL(total)}</span></div>
       <div style="display:flex;justify-content:space-between;border-top:1px solid #DDD8CF;padding-top:8px" class="g"><span style="font-size:17px">${sobra >= 0 ? 'Sobra' : 'Faltaria'}</span><span style="font-size:22px;color:${sobra >= 0 ? '#1E9E62' : '#C2412D'}">${BRL(Math.abs(sobra))}</span></div>
-      <span class="mute">* 13º estimado. Não conta gastos novos até o fim do ciclo.</span></div>`;
+      <span class="mute">${receb.some((x) => x.estimado) ? '* 13º estimado. ' : ''}Não conta gastos novos até o fim do ciclo.</span></div>`;
   const listas = card('Contas do ciclo', BRL(total), listaCiclo || '<p class="mute">Tudo pago neste ciclo. 🎉</p>')
     + (antes.length ? '' : '')
     + card('Vai dar?', '', vaiDar)
+    + (plano && cofreIni >= 1 ? card('Usar o cofrinho', BRL(cofreIni), plano + `<p class="mute" style="margin:8px 0 0">${cofre >= 1 ? 'Sobram ' + BRL(cofre) + ' no cofrinho.' : 'O cofrinho fica zerado.'} Retire só na véspera: até lá o dinheiro continua rendendo.</p>`) : '')
     + (depois.length ? card('Próximo ciclo', BRL(depois.reduce((s, v) => s + v.valor, 0)), depois.map((v) => linhaVenc(v, hoje)).join('') + '<p class="mute" style="margin:8px 0 0">Faturas abertas ainda vão crescer até fechar.</p>') : '');
   // faturas por cartão
   const fat = D.cartoes.map((c) => `<div class="li"><span class="dot" style="background:${c.cor};width:12px;height:12px;border-radius:6px"></span>
