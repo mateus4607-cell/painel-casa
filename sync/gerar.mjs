@@ -386,6 +386,20 @@ const entradas = (CFG.entradasPrevistas || []).filter((e) => {
   return HOJE <= ate && !tx.some((t) => t.contaTipo === 'BANK' && !t.interno && t.data >= de && t.data <= HOJE && t.valor >= e.valor * 0.9 && t.valor <= e.valor * 1.02);
 }).map((e) => ({ nome: e.nome, valor: e.valor, data: e.data < HOJE ? HOJE : e.data }));
 
+// dinheiro que entrou nos últimos dias, só para os avisos do celular (dados/avisos.json não vai para o site)
+const DE_ENTRADA = ymd(new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() - 5));
+const nomeEntrada = (t) => {
+  if (/^sal[aá]rio/i.test(t.desc || '')) return 'Salário';
+  const e = (CFG.entradasPrevistas || []).find((x) => t.valor >= x.valor * 0.9 && t.valor <= x.valor * 1.02 && Math.abs(new Date(t.data) - new Date(x.data)) <= 10 * 864e5);
+  if (e) return e.nome.split(' · ')[0];
+  const n = t.titulo.split(' ').slice(0, ESPOSA && ESPOSA.test(t.desc || '') ? 1 : 2).join(' ');
+  return /transfer|pix/i.test(t.desc || '') ? 'Pix de ' + n : t.titulo;
+};
+const iguais = {};
+const entrouAgora = tx.filter((t) => t.contaTipo === 'BANK' && !t.interno && t.cat !== 'Entre minhas contas' && t.valor >= 10 && t.data >= DE_ENTRADA && t.data <= HOJE)
+  .sort((a, b) => (a.criado || '').localeCompare(b.criado || '')).map((t) => { const k = [t.banco, t.data, t.valor, t.titulo].join('|'); iguais[k] = (iguais[k] || 0) + 1; return { id: k + (iguais[k] > 1 ? '|' + iguais[k] : ''), nome: nomeEntrada(t), valor: t.valor, conta: t.contaNome, em: t.criado || null }; });
+fs.writeFileSync(path.join(BASE, 'dados', 'avisos.json'), JSON.stringify({ entradas: entrouAgora }), 'utf8');
+
 // milhas: valor de mil milhas (média de 7 dias), promoções abertas que servem para os cartões da casa e guia de uso
 const milhas = { precos: [], promos: [], guia: (CFG.milhas || {}).guia || [] };
 try {
@@ -407,6 +421,7 @@ const DADOS = {
   atualizado: raw.geradoEm, hoje: HOJE, salarios,
   titular: CFG.titular || null, esposa: CFG.esposa || null, repo: CFG.repo || null,
   sync: CFG.empresaToken && CFG.repo ? { repo: CFG.repo, token: CFG.empresaToken, chave: CFG.casaChave || null } : null,
+  push: CFG.push ? CFG.push.publica : null, // metade pública da chave dos avisos
   mes: { entrou: r2(entrou), saiu: r2(saiu), saiuAnt: r2(saiuAnt), qEnt: doMes.filter((t) => t.valor > 0).length, qSai: doMes.filter((t) => t.valor < 0).length,
     cats: Object.entries(porCat).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ cat: k, valor: r2(v) })) },
   entradas, feed, cartoes, parcelas, fixos, emprestimos, venc, saldoContas, guardado, pagamentos, empresa, metas, casa: CFG.casa || null, milhas

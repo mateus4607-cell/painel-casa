@@ -18,7 +18,7 @@
 <style>
 *{box-sizing:border-box;min-width:0}
 html{background:#101418}
-body{margin:0;background:#F4F2EE;color:#15181C;font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;min-height:100dvh;background:#F4F2EE;color:#15181C;font:16px/1.45 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
 h1,h2,.g{font-family:'Space Grotesk',sans-serif;line-height:1.08;margin:0}
 h2{font-size:21px}
 button{font:inherit;cursor:pointer;color:inherit}
@@ -96,6 +96,13 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
 .meta:first-of-type{border-top:0}
 .meta .bar{margin:7px 0 6px}
 .tabbar button{font-size:10.5px}
+/* avisos */
+.swl{width:100%;border:0;border-top:1px solid #EFECE6;background:none;text-align:left;padding:12px 0;min-height:60px;font:inherit}
+.li.swl .tx b,.li.swl .tx small{white-space:normal}
+.swl i{flex:none;width:52px;height:32px;border-radius:16px;background:#8A9099;padding:3px;transition:background .2s}
+.swl i::after{content:"";display:block;width:26px;height:26px;border-radius:13px;background:#fff;transition:transform .2s}
+.swl[aria-checked=true] i{background:#1E9E62}
+.swl[aria-checked=true] i::after{transform:translateX(20px)}
 /* empresa */
 .btn{min-height:48px;padding:0 18px;border-radius:14px;border:0;background:#15181C;color:#fff;font-weight:700;font-size:16px;width:100%}
 .btn.sec{background:#fff;color:#15181C;border:1px solid #D5D0C6}
@@ -110,7 +117,7 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
 #lock button{min-height:52px;border-radius:14px;border:0;background:#F5F3EE;color:#101418;font-weight:700;font-size:17px}
 #lock label{display:flex;gap:10px;align-items:center;color:#C9CED6;font-size:15px}
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom));background:#15181C;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:8;max-width:90vw}
-@media (prefers-reduced-motion:reduce){.novo{animation:none}.bar i,.track i{transition:none}}
+@media (prefers-reduced-motion:reduce){.novo{animation:none}.bar i,.track i,.swl i,.swl i::after{transition:none}}
 </style>
 </head>
 <body>
@@ -210,10 +217,12 @@ function telaInicio(D) {
   const v7 = D.venc.filter((v) => diasAte(v.data, hoje) <= 7).reduce((s, v) => s + v.valor, 0);
   const receb = (D.salarios || []).flatMap((p) => p.prox.map((x) => ({ ...x, quem: p.quem }))).filter((x) => diasAte(x.data, hoje) <= 10).sort((a, b) => a.data.localeCompare(b.data));
   const html = [
+    conviteAvisos(),
     avisoMilhas(D),
     card('Vence em breve', BRL(v7) + ' em 7 dias', (prox.length ? prox.slice(0, 4) : D.venc.slice(0, 3)).map((v) => linhaVenc(v, hoje)).join('') || '<p class="mute">Nada vencendo.</p>', ['contas', `Ver todos os ${D.venc.length} vencimentos`]),
     receb.length ? card('Vai cair', '', receb.map((x) => `<div class="li"><div class="dbox" style="background:#E3F7EC;color:#0F5132"><div class="g">${x.data.slice(8)}</div><span>${MES[+x.data.slice(5, 7) - 1]}</span></div><div class="tx"><b>${esc(x.nome)}</b><small>${esc(x.quem)}${x.estimado ? ' · estimado' : ''}</small></div><div class="vv"><b style="color:#1E9E62">+ ${BRL(x.valor)}</b></div></div>`).join(''), ['salarios', 'Ver salários']) : '',
-    card('Últimas movimentações', D.feed.filter((f) => f.data === hoje).length + ' hoje', D.feed.slice(0, 5).map((f) => linhaMov(f, hoje, true)).join(''), ['gastos', 'Ver todas'])
+    card('Últimas movimentações', D.feed.filter((f) => f.data === hoje).length + ' hoje', D.feed.slice(0, 5).map((f) => linhaMov(f, hoje, true)).join(''), ['gastos', 'Ver todas']),
+    atalhoAvisos()
   ];
   try { localStorage.setItem('fin.vistos', JSON.stringify(D.feed.map((f) => f.data + f.titulo + f.valor))); } catch (e) {}
   return html.join('');
@@ -869,7 +878,7 @@ function cobAcao(acao, id, el) {
       const ja = pagoParecido(cs.cli, qtd * preco, $('fdata').value || hojeStr(), (l) => !l.prod);
       if (ja) { cs.tela = 'cliente'; render(); cobAviso('Esse Pix já foi baixado sozinho pelo extrato em ' + dm(ja.data) + '. Não lancei de novo.'); window.scrollTo(0, 0); return; }
     }
-    const l = { id: uid(), cli: cs.cli, prod: p.id, nome: p.nome, marca: p.marca, tipo: cs.tipo, forma: cs.tipo === 'pagou' ? cs.forma : undefined, qtd, preco, data: $('fdata').value || hojeStr(), obs: $('fobs').value.trim(), ts: agora };
+    const l = { id: uid(), cli: cs.cli, prod: p.id, nome: p.nome, marca: p.marca, tipo: cs.tipo, forma: cs.tipo === 'pagou' ? cs.forma : undefined, qtd, preco, data: $('fdata').value || hojeStr(), obs: $('fobs').value.trim(), por: AV && AV.sub ? AV.id : undefined, ts: agora };
     cs.tela = 'cliente';
     salvarCob({ ...COB, lanc: COB.lanc.concat([l]) }, (cs.tipo === 'pagou' ? 'Pagamento salvo: ' : 'Salvo: ') + qtd + ' × ' + p.nome, true); window.scrollTo(0, 0); return;
   }
@@ -1238,7 +1247,8 @@ function veredito(p, px) {
   if (!v) return { ok: 0, tag: 'Faça a conta', txt: px.LATAM ? `Transferindo para a LATAM com 25% de bônus, só vale pagar menos de ${BRL(px.LATAM * 1.25)} por mil pontos.` : 'Compare com o valor das milhas depois da transferência.' };
   if (!p.milheiro) return { ok: 0, tag: 'Veja o preço', txt: `Só vale abaixo de ${BRL(v)} por mil milhas.` };
   const c = `Cada mil custa ${BRL(p.milheiro)} e vale ${BRL(v)}.`, r = p.milheiro / v;
-  return r <= 0.97 ? { ok: 1, tag: 'Vale', txt: c + ' Compre só com a viagem já escolhida.' } : r <= 1.03 ? { ok: 0, tag: 'Empata', txt: c + ' Só com a viagem já escolhida.' } : { ok: -1, tag: 'Não compre', txt: c };
+  if (r < 0.4) return { ok: 0, tag: 'Confira o preço', txt: c + ' Está barato demais: confirme na página antes.' };
+  return r <= 0.97 ? { ok: 1, tag: 'Vale', txt: c + ' Confira se o preço exige o clube e compre só com a viagem já escolhida.' } : r <= 1.03 ? { ok: 0, tag: 'Empata', txt: c + ' Só com a viagem já escolhida.' } : { ok: -1, tag: 'Não compre', txt: c };
 }
 const linhaPromo = (p) => { const [f, t] = p.v.ok > 0 ? ['#E3F7EC', '#0F5132'] : p.v.ok < 0 ? ['#FBE9E7', '#9C2B1F'] : ['#F1EEE7', '#4A5058'];
   return `<div class="pa"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><span style="background:${f};color:${t};padding:4px 10px;border-radius:9px;font-size:12.5px;font-weight:700">${p.v.tag}</span><span class="mute">até ${dm(p.ate)}</span></div>
@@ -1261,7 +1271,7 @@ function telaMilhas(D) {
   const hist = M.vendas && M.vendas.total ? `<p class="mute" style="margin:12px 0 0">Das ${M.vendas.total} vendas de milhas desde ${dm(M.vendas.desde)}, ${M.vendas.abaixo ? M.vendas.abaixo + (M.vendas.abaixo === 1 ? ' saiu' : ' saíram') : 'nenhuma saiu'} abaixo do que elas valem.</p>` : '';
   const campo = (id, rot, dica) => `<label style="display:flex;flex-direction:column;gap:6px;flex:1;min-width:0;font-weight:600;font-size:14px">${rot}<input class="cin" id="${id}" inputmode="decimal" autocomplete="off" placeholder="${dica}" value="${esc(c[id] || '')}" style="width:100%;box-sizing:border-box;font-weight:400"></label>`;
   return abasCart()
-    + card('Promoções abertas', '', (M.abertas.map(linhaPromo).join('') || '<p class="mute">Nenhuma promoção aberta para os seus cartões.</p>') + hist)
+    + card('Promoções abertas', '', (M.abertas.map(linhaPromo).join('') || '<p class="mute">Nenhuma promoção aberta para os seus cartões.</p>') + hist + avisoNasMilhas())
     + (M.guia.length ? card('Qual cartão usar', '', M.guia.map((g) => `<div class="li"><div class="tx"><b style="white-space:normal">${esc(g.onde)}</b><small style="white-space:normal">${esc(g.rende)}</small></div><div class="vv" style="max-width:42%"><b>${esc(g.cartao)}</b></div></div>`).join('')) : '')
     + card('Milhas ou dinheiro?', '', `<div class="seg" style="display:flex;background:#E9E5DD;margin-bottom:12px">${['LATAM', 'Smiles', 'Azul'].map((n) => `<button data-mi="prog" data-id="${n}" aria-pressed="${n === prog}" style="flex:1;color:${n === prog ? '' : '#4A5058'}">${n}</button>`).join('')}</div>
       <div style="display:flex;gap:10px;margin-bottom:12px">${campo('mprec', 'Preço em dinheiro', '900')}${campo('mmil', 'Milhas pedidas', '30.000')}</div>${campo('mtaxa', 'Taxas pagas junto com as milhas', '100')}<div id="mres" aria-live="polite" style="border-top:1px solid #EFECE6;margin-top:14px;padding-top:14px">${contaMilhas(M.px)}</div>`)
@@ -1270,8 +1280,122 @@ function telaMilhas(D) {
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-mi]'); if (!b) return; if (b.dataset.mi === 'aba') { st.cart = b.dataset.id; st.open = null; window.scrollTo(0, 0); } else st.mc = { ...(st.mc || {}), prog: b.dataset.id }; render(); });
 document.addEventListener('input', (e) => { if (!['mprec', 'mmil', 'mtaxa'].includes(e.target.id)) return; st.mc = { ...(st.mc || {}), [e.target.id]: e.target.value }; $('mres').innerHTML = contaMilhas(milhasDe(window.DADOS).px); });
 
+// ---------- avisos no celular ----------
+// cada celular grava só o próprio cadastro em avisos.enc.json (ramo "dados", cifrado); quem envia é a nuvem, em sync/avisos.mjs
+const AVK = 'fin.avisos';
+const AVTIPOS = [['contas', 'Contas e faturas a vencer', 'De manhã, na véspera e no dia.'], ['entradas', 'Dinheiro que entrou', 'No fim da tarde, quando o banco informa.'],
+  ['cobranca', 'Pagamentos da Cobrança', 'Quando o outro celular marcar que alguém pagou.'], ['milhas', 'Milhas baratas', 'Só quando comprar sair por menos do que elas valem.']];
+let AV = null, avOcupado = false, avDeNovo = false, avTimer = null, avEstado = '', avVisto = 0, avUlt = 0, avMudou = false;
+try { AV = JSON.parse(localStorage.getItem(AVK) || 'null'); avMudou = localStorage.getItem(AVK + '.pend') === '1'; } catch (e) {}
+const guardarAv = () => { try { localStorage.setItem(AVK, JSON.stringify(AV)); localStorage.setItem(AVK + '.pend', avMudou ? '1' : '0'); } catch (e) {} };
+const naTelaAv = () => st.view === 'casal' && st.tab === 'avisos';
+const ehIphone = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const nome1 = (s) => { const w = String(s || '').trim().split(/\s+/)[0]; return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : ''; };
+function estadoAv() {
+  const D = window.DADOS || {};
+  if (!D.push || !temNuvem() || location.protocol === 'file:' || !window.isSecureContext || !('serviceWorker' in navigator)) return 'fora';
+  if (!('PushManager' in window) || !('Notification' in window)) return ehIphone && navigator.standalone !== true ? 'icone' : 'fora';
+  if (Notification.permission === 'denied') return 'bloqueado';
+  return AV && AV.sub && Notification.permission === 'granted' ? 'ligado' : 'desligado';
+}
+// inscrição deste celular no serviço de avisos do próprio aparelho (Apple ou Google)
+async function assinarAv(refazer) {
+  const reg = (await navigator.serviceWorker.getRegistration()) || (await navigator.serviceWorker.register('sw.js'));
+  await Promise.race([navigator.serviceWorker.ready, new Promise((_, nao) => setTimeout(() => nao(new Error('demorou')), 15000))]);
+  const k = b64(window.DADOS.push.replace(/-/g, '+').replace(/_/g, '/')); let s = await reg.pushManager.getSubscription();
+  const kv = s && s.options && s.options.applicationServerKey;
+  if (s && (refazer || (kv && tob64(new Uint8Array(kv)) !== tob64(k)))) { await s.unsubscribe(); s = null; }
+  if (!s) s = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: k });
+  const j = s.toJSON(); return { endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth };
+}
+function salvarAv(n) { AV = { ...n, ts: Date.now() }; avMudou = true; guardarAv(); render(); clearTimeout(avTimer); avTimer = setTimeout(avSincronizar, 800); }
+async function avSincronizar() {
+  if (!AV || !temNuvem()) return;
+  if (avOcupado) { avDeNovo = true; return; }
+  avOcupado = true; const chv = window.DADOS.sync.chave, antes = avEstado, url = ghUrl('avisos.enc.json');
+  try {
+    for (let k = 0; k < 4; k++) {
+      const r = await fetch(url + '?ref=dados', { headers: ghCab(), cache: 'no-store' }); let sha, N = { aparelhos: [] };
+      if (r.ok) { const j = await r.json(); sha = j.sha; N = await decifrar(JSON.parse(atob(j.content.replace(/\s/g, ''))), chv); }
+      else if (r.status !== 404) throw new Error('nuvem ' + r.status);
+      const la = N.aparelhos.find((x) => x.id === AV.id), env = AV.ts; if (la && la.ts >= env) { avEstado = 'ok'; avMudou = false; guardarAv(); break; }
+      const corpo = { message: 'Avisos atualizados', branch: 'dados', content: btoa(JSON.stringify(await cifrar({ aparelhos: N.aparelhos.filter((x) => x.id !== AV.id).concat([AV]) }, chv))) }; if (sha) corpo.sha = sha;
+      const p = await fetch(url, { method: 'PUT', headers: ghCab(), body: JSON.stringify(corpo) });
+      if (p.ok) { if (AV.ts !== env) avDeNovo = true; else avMudou = false; guardarAv(); avEstado = 'ok'; break; }
+      if (p.status !== 409 && p.status !== 422) throw new Error('envio ' + p.status);
+      if (k === 3) throw new Error('conflito');
+    }
+  } catch (e) { avEstado = 'erro'; }
+  finally { avOcupado = false; if (avDeNovo) { avDeNovo = false; setTimeout(avSincronizar, 500); } if (antes !== avEstado && naTelaAv()) render(); }
+}
+// ao abrir o app (no máximo 1x por hora): renova a inscrição que venceu e vê quando saiu o último aviso
+async function avConferir(agora) {
+  if (avMudou) avSincronizar();
+  if (estadoAv() !== 'ligado' || (!agora && Date.now() - avVisto < 36e5)) return;
+  avVisto = Date.now();
+  try {
+    const r = await fetch(ghUrl('avisos-enviados.enc.json') + '?ref=dados', { headers: ghCab(), cache: 'no-store' }); let caiu = false;
+    if (r.ok) {
+      const E = await decifrar(JSON.parse(atob((await r.json()).content.replace(/\s/g, ''))), window.DADOS.sync.chave);
+      const h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(AV.sub.endpoint)))].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+      avUlt = (E.ult || {})[AV.id] || 0; caiu = (E.fora || {})[AV.id] === h;
+    }
+    const s = await assinarAv(caiu); if (s.endpoint !== AV.sub.endpoint) { AV = { ...AV, sub: s, ts: Date.now() }; avMudou = true; guardarAv(); }
+    if (naTelaAv()) render();
+  } catch (e) {}
+  avSincronizar();
+}
+async function ligarAvisos(dono) {
+  let p = 'denied'; try { p = await Notification.requestPermission(); } catch (e) {} // tem que ser a primeira coisa depois do toque
+  if (p !== 'granted') { render(); if (p === 'default') toast('Para ligar, toque em Permitir'); return; }
+  st.avLiga = true; render();
+  try {
+    const sub = await assinarAv(false), velho = AV || {};
+    salvarAv({ id: velho.id || uid(), dono, desde: Date.now(), sub, quer: velho.quer || Object.fromEntries(AVTIPOS.map(([k]) => [k, true])), valores: !!velho.valores, iphone: ehIphone });
+    st.avNovo = true; toast('Avisos ligados neste celular');
+  } catch (e) { toast('Não consegui ligar agora. Tente de novo.'); }
+  st.avLiga = false; render();
+}
+const conviteAvisos = () => { let nao = false; try { nao = localStorage.getItem('fin.avisos.depois') === '1'; } catch (e) {}
+  return nao || !['icone', 'desligado'].includes(estadoAv()) ? '' : `<section class="card"><div class="ch"><h2>Quer receber avisos?</h2></div><p style="margin:0 0 14px">O app avisa quando uma conta vai vencer, quando entra dinheiro e quando vale a pena comprar milhas.</p>
+    <div style="display:flex;gap:10px"><button class="btn" data-ir="avisos" style="flex:1">Ver avisos</button><button class="btn sec" data-av="depois" style="flex:1">Agora não</button></div></section>`; };
+const atalhoAvisos = () => { const e = estadoAv(); return e === 'fora' ? '' : card('Avisos no celular', e === 'ligado' ? 'ligados' : 'desligados', '', ['avisos', e === 'ligado' ? 'Escolher o que avisar' : 'Ligar avisos']); };
+const avisoNasMilhas = () => { const e = estadoAv(); return e === 'fora' ? '' : e === 'ligado' && AV.quer.milhas ? '<p class="mute" style="margin:12px 0 0">Quando uma compra valer a pena, chega um aviso neste celular.</p>' : '<button class="mais" data-ir="avisos">Avisar quando valer a pena →</button>'; };
+const chaveAv = (id, nome, txt, lig) => `<button class="li swl" role="switch" aria-checked="${!!lig}" data-av="${id}"><span class="tx"><b>${nome}</b><small>${txt}</small></span><i aria-hidden="true"></i></button>`;
+function telaAvisos(D) {
+  const e = estadoAv(), lig = e === 'ligado';
+  $('topo').innerHTML = `<button data-ir="inicio" style="border:0;background:none;color:#C9CED6;font-weight:600;padding:0 0 8px;min-height:40px">‹ Início</button><h1 class="titulo">Avisos</h1><div class="frase">${lig ? 'ligados neste celular' : e === 'bloqueado' ? 'bloqueados neste celular' : 'desligados neste celular'}</div>`;
+  if (e === 'fora') return card('Só no celular', '', '<p style="margin:0">Abra o app no celular para ligar os avisos.</p>');
+  if (e === 'icone') return card('Abra pelo ícone', '', '<p style="margin:0">O iPhone só manda avisos do app que está na Tela de Início.</p><ol class="passos"><li>No Safari, toque em <b>Compartilhar</b>.</li><li>Toque em <b>Adicionar à Tela de Início</b>.</li><li>Abra o app pelo ícone novo e volte aqui.</li></ol>');
+  if (e === 'bloqueado') return card('Avisos bloqueados', '', `<p style="margin:0">${ehIphone ? 'Abra <b>Ajustes</b>, toque em <b>Notificações</b>, escolha <b>Finanças</b> e ligue <b>Permitir Notificações</b>. Depois volte aqui.' : 'Libere as notificações deste site nas configurações do navegador e volte aqui.'}</p>`);
+  if (!lig) return card('De quem é este celular?', '', `<p style="margin:0 0 14px">Toque no nome e depois em <b>Permitir</b>.</p><div style="display:flex;gap:10px">${[D.titular, D.esposa].map(nome1).filter(Boolean).map((n) => `<button class="btn" data-av="ligar" data-id="${esc(n)}" style="flex:1"${st.avLiga ? ' disabled' : ''}>${st.avLiga ? 'Ligando…' : esc(n)}</button>`).join('')}</div>`)
+    + card('O que chega', '', AVTIPOS.map(([, n, x]) => `<div class="li"><div class="tx"><b style="white-space:normal">${n}</b><small style="white-space:normal">${x}</small></div></div>`).join(''));
+  const u = avUlt ? new Date(avUlt) : null, sit = avEstado === 'erro' ? 'Sem conexão agora. O app tenta de novo quando você abrir.' : st.avNovo ? 'Em cerca de 1 minuto chega um aviso confirmando.' : u ? `Último aviso: ${dm(ymdJs(u))} às ${String(u.getHours()).padStart(2, '0')}:${String(u.getMinutes()).padStart(2, '0')}.` : '';
+  return card('O que avisar', '', AVTIPOS.map(([k, n, x]) => chaveAv(k, n, x, AV.quer[k])).join(''))
+    + card('Na tela bloqueada', '', chaveAv('valores', 'Mostrar valores', 'Desligado, o aviso diz qual conta vence, sem dizer quanto.', AV.valores))
+    + card('Este celular', esc(AV.dono), `${sit ? `<p class="mute" role="status" style="margin:0 0 12px">${sit}</p>` : ''}<div style="display:flex;flex-direction:column;gap:10px"><button class="btn" data-av="teste">Mandar um aviso de teste</button><button class="btn sec" data-av="desligar">Desligar neste celular</button></div>`);
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-av]'); if (!b) return; const a = b.dataset.av;
+  if (a === 'ligar') return ligarAvisos(b.dataset.id);
+  if (a === 'depois') { try { localStorage.setItem('fin.avisos.depois', '1'); } catch (x) {} render(); return; }
+  if (!AV) return;
+  if (a === 'teste') { st.avNovo = false; salvarAv({ ...AV, teste: Date.now() }); toast('Teste pedido. Chega em cerca de 1 minuto.'); return; }
+  if (a === 'desligar') { salvarAv({ ...AV, sub: null }); st.avNovo = false; toast('Avisos desligados neste celular'); try { const r = await navigator.serviceWorker.getRegistration(), s = r && (await r.pushManager.getSubscription()); if (s) await s.unsubscribe(); } catch (x) {} return; }
+  if (a === 'valores') salvarAv({ ...AV, valores: !AV.valores }); else salvarAv({ ...AV, quer: { ...AV.quer, [a]: !AV.quer[a] } });
+  const f = document.querySelector(`[data-av="${a}"]`); if (f) f.focus({ preventScroll: true });
+});
+// tocar no aviso abre a tela dele (#ir=contas, milhas, gastos, cobranca ou avisos)
+function abrirDestino(d) {
+  if (d === 'cobranca') { st.view = 'cobranca'; cs.tela = 'lista'; cs.aba = 'clientes'; render(); cobSincronizar(); window.scrollTo(0, 0); }
+  else if (['contas', 'gastos', 'milhas', 'avisos'].includes(d)) { st.view = 'casal'; irPara(d); }
+}
+function lerDestino() { const m = /^#ir=([a-z]+)$/.exec(location.hash); if (!m) return; history.replaceState(null, '', location.pathname + location.search); abrirDestino(m[1]); }
+window.addEventListener('hashchange', lerDestino);
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.ir) abrirDestino(e.data.ir); });
+
 // ---------- montagem ----------
-const TELAS = { metas: telaMetas, mercado: telaMercado,  inicio: telaInicio, contas: telaContas, cartoes: telaCartoes, salarios: telaSalarios, gastos: telaGastos };
+const TELAS = { avisos: telaAvisos, metas: telaMetas, mercado: telaMercado,  inicio: telaInicio, contas: telaContas, cartoes: telaCartoes, salarios: telaSalarios, gastos: telaGastos };
 // extrato da empresa que vem junto com os dados (importado pelo PC)
 function empresaDosDados() {
   const e = window.DADOS && window.DADOS.empresa;
@@ -1285,13 +1409,13 @@ function render() {
   const D = window.DADOS; if (!D) return;
   empresaDosDados(); casaDosDados(D);
   document.querySelectorAll('#views button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.v === st.view));
-  document.querySelectorAll('#tabbar button').forEach((b) => { if (b.dataset.t === (st.tab === 'salarios' ? 'gastos' : st.tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+  document.querySelectorAll('#tabbar button').forEach((b) => { if (b.dataset.t === (st.tab === 'salarios' ? 'gastos' : st.tab === 'avisos' ? 'inicio' : st.tab)) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   $('tabbar').style.display = st.view === 'casal' ? '' : 'none';
   aplicarPix();
   $('sub').textContent = `Atualizado ${dm(D.atualizado.slice(0, 10))} às ${D.atualizado.slice(11, 16)}`;
   $('corpo').innerHTML = st.view === 'empresa' ? telaEmpresa(D) : st.view === 'cobranca' ? telaCobranca(D) : (TELAS[st.tab] || telaInicio)(D);
 }
-const irPara = (t) => { if (t === 'milhas') { t = 'cartoes'; st.cart = 'milhas'; } st.tab = t; st.open = null; if (t === 'mercado' || t === 'metas') casaSincronizar(); if (t === 'mercado') notasSincronizar(); try { localStorage.setItem('fin.tab', t); } catch (e) {} render(); window.scrollTo(0, 0); };
+const irPara = (t) => { if (t === 'milhas') { t = 'cartoes'; st.cart = 'milhas'; } st.tab = t; st.open = null; if (t === 'mercado' || t === 'metas') casaSincronizar(); if (t === 'mercado') notasSincronizar(); if (t === 'avisos') avConferir(true); try { localStorage.setItem('fin.tab', t === 'avisos' ? 'inicio' : t); } catch (e) {} render(); window.scrollTo(0, 0); };
 $('tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) irPara(b.dataset.t); });
 $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.view = b.dataset.v; if (st.view === 'cobranca') { cs.tela = 'lista'; cobSincronizar(); } try { localStorage.setItem('fin.view', st.view); } catch (x) {} render(); window.scrollTo(0, 0); });
 document.addEventListener('click', (e) => {
@@ -1313,7 +1437,7 @@ async function carregar(mostrarErro) {
     const r = await fetch('dados.enc.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) throw new Error('sem-dados');
     window.DADOS = await decifrar(await r.json(), senhaAtual);
-    lock.style.display = 'none'; render(); carregarEmpresa(); cobSincronizar(); casaSincronizar(); notasSincronizar(); return true;
+    lock.style.display = 'none'; render(); carregarEmpresa(); cobSincronizar(); casaSincronizar(); notasSincronizar(); avConferir(); return true;
   } catch (err) {
     if (mostrarErro) $('lockmsg').textContent = err.message === 'sem-dados' ? 'Sem conexão ou dados ainda não publicados.' : 'Senha incorreta.';
     return false;
@@ -1326,6 +1450,7 @@ $('lockf').addEventListener('submit', async (e) => {
   if (await carregar(true)) { try { if ($('lembrar').checked) localStorage.setItem('fin.senha', senhaAtual); } catch (x) {} }
 });
 function iniciar() {
+  lerDestino();
   if (window.DADOS) { render(); return; }
   if (senhaAtual) carregar(false).then((ok) => { if (!ok) lock.style.display = 'flex'; });
   else lock.style.display = 'flex';
