@@ -70,6 +70,8 @@ export function assinatura(endpoint, push, agora = Date.now()) {
   return `vapid t=${t}.${u64(crypto.sign('sha256', Buffer.from(t), { key: chave, dsaEncoding: 'ieee-p1363' }))}, k=${push.publica}`;
 }
 // O iPhone (iOS 18.4 ou mais novo) mostra este formato sozinho; nos outros, quem mostra é o sw.js
+// "Topic": aviso novo do mesmo assunto troca o que ainda não foi entregue. A Apple recusa (400 BadWebPushTopic) os tamanhos
+// que não fecham em base64, como "teste"; por isso vai a marca, que tem sempre 16 letras.
 export const pacote = (a, site) => JSON.stringify({ web_push: 8030, notification: { title: a.titulo, body: a.texto, lang: 'pt-BR', tag: a.tag, navigate: site + '#ir=' + a.ir } });
 async function enviar(ap, a, push, site) {
   const espera = [0, 3000, 8000];
@@ -78,7 +80,7 @@ async function enviar(ap, a, push, site) {
     try {
       const r = await fetch(ap.sub.endpoint, {
         method: 'POST', signal: AbortSignal.timeout(15000), body: cifrarPush(pacote(a, site), ap.sub),
-        headers: { TTL: String(a.vale), Urgency: a.urgente ? 'high' : 'normal', Topic: a.topico, 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: assinatura(ap.sub.endpoint, push) },
+        headers: { TTL: String(a.vale), Urgency: a.urgente ? 'high' : 'normal', Topic: marca(a.topico), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', Authorization: assinatura(ap.sub.endpoint, push) },
       });
       if (r.ok) return { ok: true };
       if (r.status === 404 || r.status === 410) return { fora: true };
@@ -143,7 +145,7 @@ export function doAparelho(ap, ja, agora) {
 export function montar({ aparelhos, S, D, E, C, rapido, agora }) {
   const hora = +new Date(agora).toLocaleString('en-US', { timeZone: 'America/Sao_Paulo', hour: 'numeric', hourCycle: 'h23' }), acordado = hora >= 7 && hora < 22;
   return aparelhos.flatMap((ap) => {
-    const ja = (id) => !!(S.env[ap.id] || {})[id], q = ap.quer || {}, l = doAparelho(ap, ja, agora);
+    const ja = (id) => !!(S.env[ap.id] || {})[id], q = ap.quer || {}, l = rapido || acordado ? doAparelho(ap, ja, agora) : [];
     if (C && q.cobranca && (rapido || acordado)) l.push(deCobranca(C, ja, ap.valores, ap, aparelhos, agora));
     if (D && acordado) l.push(q.contas && deContas(D, ja, ap.valores), q.entradas && deEntradas(E, ja, ap.valores, ap.desde), ...(q.milhas ? deMilhas(D, ja) : []));
     return l.filter(Boolean).map((a) => ({ ap, a }));
@@ -177,17 +179,18 @@ export async function principal({ rapido = false, cfg, senha, D, E, agora = Date
     if ((st !== 409 && st !== 422) || k >= 4) throw new Falha('não consegui anotar os envios (' + st + ')');
   }
   const res = await Promise.all(pend.map(async (p) => ({ ...p, r: await enviar(p.ap, p.a, cfg.push, site) })));
-  const ruins = res.filter((x) => !x.r.ok);
+  const ruins = res.filter((x) => !x.r.ok), rec = [...new Set(res.map((x) => x.r.recusado).filter(Boolean))]; let repetida = false;
   for (let k = 0; ruins.length && k < 5; k++) { // devolve o que não saiu, para tentar na próxima vez
     const { dados, sha } = await N.ler(ARQ, cfg.casaChave), S = { ...vazio(), ...(dados || {}) };
     for (const { ap, a, r } of ruins) { if (r.fora) S.fora[ap.id] = marca(ap.sub.endpoint); for (const id of a.ids) delete (S.env[ap.id] || {})[id]; if (!res.some((x) => x.ap.id === ap.id && x.r.ok)) S.ult[ap.id] = ultAntes[ap.id] || 0; }
+    if (rec.length) { repetida = S.falha === dia; S.falha = dia; }
     const st = await N.gravar(ARQ, S, sha, cfg.casaChave);
     if (st === 200 || st === 201) break;
   }
-  const rec = [...new Set(res.map((x) => x.r.recusado).filter(Boolean))], n = (f) => res.filter(f).length;
+  const n = (f) => res.filter(f).length;
   const frase = `${n((x) => x.r.ok)} enviado(s)` + (n((x) => x.r.fora) ? `, ${n((x) => x.r.fora)} para celular que saiu` : '') + (n((x) => !x.r.ok && !x.r.fora && !x.r.recusado) ? `, ${n((x) => !x.r.ok && !x.r.fora && !x.r.recusado)} sem resposta` : '') + obs;
-  if (rec.length) throw new Falha(frase + ', recusado: ' + rec.join(' / '));
-  return frase;
+  if (rec.length && !repetida) throw new Falha(frase + ', recusado: ' + rec.join(' / '));
+  return frase + (rec.length ? ', recusado de novo: ' + rec.join(' / ') : '');
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
