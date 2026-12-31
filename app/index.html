@@ -90,6 +90,16 @@ main .wrap{display:flex;flex-direction:column;gap:14px}
 .mitem .ck[aria-checked=true] i{background:#1E9E62;border-color:#1E9E62}
 .mitem .ck[aria-checked=true] span{color:#5F6670;text-decoration:line-through}
 .mitem .x{flex:none;width:44px;height:44px;border:0;background:none;color:#5F6670;font-size:20px}
+.mitem .ck span{min-width:0;overflow-wrap:anywhere}
+.mitem .qt{flex:none;min-height:48px;padding:0 2px;border:0;background:none;touch-action:manipulation}
+.mitem .qt span{display:block;min-width:46px;padding:6px 10px;border-radius:17px;border:1px solid #D5D0C6;font-size:14px;font-weight:600;color:#5F6670;text-align:center;white-space:nowrap}
+.mitem .qt.on span{background:#E6EDFF;border-color:#E6EDFF;color:#1F3FBF}
+.qed{padding:0 0 14px}
+#mqtd::placeholder{color:#B4B9C0}
+.qed .btn{flex:none;width:56px;padding:0;font-size:24px;touch-action:manipulation}
+.qun{display:flex;gap:4px;margin-top:8px}
+.qun button{flex:1 1 38px;min-width:38px;min-height:42px;padding:0;border-radius:12px;border:1px solid #D5D0C6;background:#fff;font-size:14.5px;font-weight:600;color:#3A4048}
+.qun button[aria-pressed=true]{background:#15181C;border-color:#15181C;color:#fff}
 .setor{font-size:13px;font-weight:700;color:#5F6670;margin:14px 0 2px}
 .setor:first-child{margin-top:0}
 .meta{padding:12px 0;border-top:1px solid #EFECE6}
@@ -954,8 +964,8 @@ function mesclarCasa(a, b) {
   return { itens: un(a.itens, b.itens), metas: un(a.metas, b.metas), apagados: Object.fromEntries(Object.entries(apag).sort()) };
 }
 const guardarCasa = () => { try { localStorage.setItem(CASAK, JSON.stringify(CASA)); localStorage.setItem(CASAPEND, casaMudou ? '1' : '0'); } catch (e) {} };
-function salvarCasa(nova) {
-  CASA = nova; casaMudou = true; guardarCasa(); render();
+function salvarCasa(nova, digitando) {
+  CASA = nova; casaMudou = true; guardarCasa(); if (!digitando) render();
   clearTimeout(casaTimer); casaTimer = setTimeout(casaSincronizar, 1200);
 }
 async function casaSincronizar() {
@@ -997,6 +1007,26 @@ function casaDosDados(D) {
 }
 const limiteDe = (g) => { const m = CASA.metas.find((x) => x.id === g.id); return m ? m.limite : g.limite; };
 
+// quantidade de cada item da lista: { qtd: 6, un: 'un' }; sem qtd (ou zero) é item sem quantidade
+const UNIDADES = [['un', 'unidades'], ['kg', 'quilos'], ['g', 'gramas'], ['L', 'litros'], ['cx', 'caixas'], ['pct', 'pacotes']];
+const passoQtd = (u) => u === 'kg' || u === 'L' ? 0.5 : u === 'g' ? 100 : 1;
+const lerQtd = (x) => Math.max(0, Math.min(9999, Math.round(numBR(String(x ?? '').trim().replace(/^0?\./, '0,')) * 1000) / 1000));
+const qtdTxt = (i) => i.qtd > 0 ? i.qtd.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' ' + (i.un || 'un') : '';
+const qtdNome = (i) => 'Quantidade de ' + i.nome + ': ' + (qtdTxt(i) || 'nenhuma');
+// "Limões" e "limao" são o mesmo item da lista
+const chaveItem = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/).map((w) => w.length < 4 ? w : w.replace(/(oes|aes)$/, 'ao').replace(/([rz])es$/, '$1').replace(/ns$/, 'm').replace(/([aeou])is$/, '$1l').replace(/s$/, '')).join(' ');
+// "6 limões", "limão 6", "1,5 kg de carne moída", "2 pacotes de arroz", "1 dúzia de ovos"
+const UNESCR = { un: 'un', und: 'un', unid: 'un', unidade: 'un', x: 'un', kg: 'kg', quilo: 'kg', kilo: 'kg', g: 'g', gr: 'g', grama: 'g', l: 'L', lt: 'L', litro: 'L', cx: 'cx', caixa: 'cx', pct: 'pct', pacote: 'pct', dz: 'dz', duzia: 'dz' };
+function separarQtd(txt) {
+  const N = '(\\d+(?:[.,]\\d+)?)', U = '(unidades?|unid|und|un|x|kg|quilos?|kilos?|gramas?|gr|g|litros?|lt|l|caixas?|cx|pacotes?|pct|d[uú]zias?|dz)';
+  const a = txt.match(new RegExp('^' + N + '\\s*' + U + '\\.?\\s+(?:de\\s+)?(.+)$', 'i')) || txt.match(new RegExp('^' + N + '()\\s+(.+)$')), b = !a && (txt.match(new RegExp('^(.+?)\\s+' + N + '\\s*' + U + '\\.?$', 'i')) || txt.match(/^(\D+?)\s+(?:x\s*)?(\d{1,3})()$/i));
+  if (!a && !b) return null;
+  const [n, u, nome] = a ? [a[1], a[2], a[3]] : [b[2], b[3], b[1]], v = lerQtd(n);
+  if (!v || (b && !u && /(^|\s)(tipo|em|n[ºo°]?|[oô]mega|fps|fator|vitamina)$/i.test(nome))) return null; // "Arroz tipo 1" é nome, não quantidade
+  const c = u ? UNESCR[u.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/s$/, '')] : 'un';
+  return c === 'dz' ? { nome, qtd: v * 12, un: 'un' } : { nome, qtd: v, un: c };
+}
+
 function telaMercado(D) {
   if (st.merc === 'precos') return telaPrecos(D);
   const PR = produtos();
@@ -1004,11 +1034,14 @@ function telaMercado(D) {
   const g = D.metas && D.metas.grupos.find((x) => x.id === 'mercado');
   const resta = g && D.hoje.slice(0, 7) >= D.metas.inicio ? limiteDe(g) - g.gasto : null;
   $('topo').innerHTML = `<h1 class="titulo">${falta.length === 0 ? 'Tudo comprado' : falta.length === 1 ? 'Falta 1 item' : 'Faltam ' + falta.length + ' itens'}</h1><div class="frase">${resta == null ? 'lista de mercado do casal' : resta >= 0 ? 'ainda dá para gastar <b style="color:#4ADE9A">' + BRL(resta) + '</b> em mercado este mês' : 'mercado passou <b style="color:#FF7A63">' + BRL(-resta) + '</b> da meta do mês'}</div>`;
-  const linha = (i) => `<div class="mitem"><button class="ck" data-m="marcar" data-id="${esc(i.id)}" role="checkbox" aria-checked="${!!i.ok}"><i>${i.ok ? '✓' : ''}</i><span>${esc(i.nome)}${i.ok ? '' : ultimoPreco(i.nome, PR)}</span></button><button class="x" data-m="apagar" data-id="${esc(i.id)}" aria-label="Apagar ${esc(i.nome)}">×</button></div>`;
+  const editor = (i) => `<div class="qed"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><span class="mute">${st.qja ? 'Já está na lista. Quanto comprar?' : 'Quanto comprar?'}</span><button class="mais" data-m="qfim">Pronto</button></div>
+    <div style="display:flex;gap:8px"><button class="btn sec" data-m="qmenos" data-id="${esc(i.id)}" aria-label="Diminuir">−</button><input class="cin" id="mqtd" data-id="${esc(i.id)}" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="${i.qtd > 0 ? String(i.qtd).replace('.', ',') : ''}" aria-label="Quantidade de ${esc(i.nome)}" style="flex:1;min-width:0;text-align:center;font-size:20px;font-weight:700"><button class="btn sec" data-m="qmais" data-id="${esc(i.id)}" aria-label="Aumentar">+</button></div>
+    <div class="qun" role="group" aria-label="Unidade">${UNIDADES.map(([u, n]) => `<button data-m="qun" data-id="${esc(i.id)}" data-u="${u}" aria-label="${n}" aria-pressed="${u === (i.un || 'un')}">${u}</button>`).join('')}</div></div>`;
+  const linha = (i) => `<div class="mitem"><button class="ck" data-m="marcar" data-id="${esc(i.id)}" role="checkbox" aria-checked="${!!i.ok}"><i>${i.ok ? '✓' : ''}</i><span>${esc(i.nome)}${i.ok ? '' : ultimoPreco(i.nome, PR)}</span></button>${i.ok ? '' : `<button class="qt${i.qtd > 0 ? ' on' : ''}" data-m="qtd" data-id="${esc(i.id)}" aria-expanded="${st.qed === i.id}" aria-label="${esc(qtdNome(i))}"><span>${qtdTxt(i) || 'Qtd'}</span></button>`}<button class="x" data-m="apagar" data-id="${esc(i.id)}" aria-label="Apagar ${esc(i.nome)}">×</button></div>${!i.ok && st.qed === i.id ? editor(i) : ''}`;
   const porNome = (a, b) => a.nome.localeCompare(b.nome, 'pt-BR');
   const lista = ORDEM.map((s) => { const l = falta.filter((i) => setorDe(i.nome) === s).sort(porNome); return l.length ? `<div class="setor">${s}</div>` + l.map(linha).join('') : ''; }).join('');
   const est = casaEstado === 'ok' ? '☁ Sincronizado com o outro celular' : casaEstado === 'erro' ? 'Sem conexão: a lista está salva aqui e sincroniza quando a internet voltar' : 'Salvo neste aparelho';
-  return abasMerc() + `<form id="mform" style="display:flex;gap:8px"><input class="cin" id="mnovo" autocomplete="off" enterkeyhint="done" placeholder="Adicionar item" aria-label="Adicionar item" style="flex:1;min-width:0"><button class="btn" type="submit" style="width:auto">Adicionar</button></form>`
+  return abasMerc() + `<form id="mform" style="display:flex;gap:8px"><input class="cin" id="mnovo" autocomplete="off" enterkeyhint="done" placeholder="Adicionar item" aria-label="Adicionar item" style="flex:1;min-width:0"><input class="cin" id="mqnovo" autocomplete="off" inputmode="decimal" enterkeyhint="done" placeholder="Qtd" aria-label="Quantidade" style="width:68px;flex:none;padding:0 6px;text-align:center"><button class="btn" type="submit" aria-label="Adicionar" style="width:54px;flex:none;padding:0;font-size:26px">+</button></form>`
     + card('Comprar', falta.length ? 'toque quando pegar' : '', lista || '<p class="mute">Nada para comprar agora.</p>')
     + (tem.length ? card('Já temos', 'toque quando acabar', (st.temos ? tem.sort(porNome).map(linha).join('') : '') + `<button class="mais" data-m="temos">${st.temos ? 'Esconder' : 'Ver os ' + tem.length + ' itens →'}</button>`) : '')
     + `<p class="mute" style="margin:0 4px">${est}</p>`;
@@ -1044,11 +1077,14 @@ function telaMetas(D) {
 }
 document.addEventListener('submit', (e) => {
   if (e.target.id !== 'mform') return; e.preventDefault();
-  const nome = $('mnovo').value.trim().replace(/\s+/g, ' ').slice(0, 80); if (!nome) return;
-  const chaveN = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim(), ja = CASA.itens.find((i) => chaveN(i.nome) === chaveN(nome));
-  const bonito = nome[0].toUpperCase() + nome.slice(1);
-  if (ja && !ja.ok) toast(ja.nome + ' já está na lista');
-  salvarCasa({ ...CASA, itens: ja ? CASA.itens.map((i) => i.id === ja.id ? { ...i, ok: false, ts: Date.now() } : i) : [...CASA.itens, { id: uid(), nome: bonito, ok: false, ts: Date.now() }] });
+  const txt = $('mnovo').value.trim().replace(/\s+/g, ' ').slice(0, 80); if (!txt) { $('mnovo').focus(); return; }
+  const acha = (n) => CASA.itens.find((i) => chaveItem(i.nome) === chaveItem(n)), campo = lerQtd($('mqnovo').value);
+  const p = (!campo && !acha(txt) && separarQtd(txt)) || { nome: txt, qtd: campo }, ja = acha(p.nome);
+  // já está na lista e veio sem quantidade: abre a quantidade dele, em vez de só avisar
+  if (ja && !ja.ok && !p.qtd) { st.qed = ja.id; st.qja = true; render(); const q = $('mqtd'); q.closest('.qed').scrollIntoView({ block: 'center' }); q.focus({ preventScroll: true }); return; }
+  const q = p.qtd ? { qtd: p.qtd, un: p.un || (ja && ja.un) || 'un' } : {}; st.qed = null;
+  salvarCasa({ ...CASA, itens: ja ? CASA.itens.map((i) => i.id === ja.id ? { ...i, ...q, ok: false, ts: Date.now() } : i) : [...CASA.itens, { id: uid(), nome: p.nome[0].toUpperCase() + p.nome.slice(1), ...q, ok: false, ts: Date.now() }] });
+  if (ja && p.qtd) toast(ja.nome + ': ' + qtdTxt(q));
   $('mnovo').focus();
 });
 document.addEventListener('click', (e) => {
@@ -1056,6 +1092,12 @@ document.addEventListener('click', (e) => {
   const id = b.dataset.id, a = b.dataset.m;
   if (a === 'temos') { st.temos = !st.temos; render(); }
   if (a === 'meta') { st.meta = st.meta === id ? null : id; render(); }
+  const item = CASA.itens.find((i) => i.id === id), mudaQtd = (m) => item && salvarCasa({ ...CASA, itens: CASA.itens.map((i) => i.id === id ? { ...i, ...m, ts: Date.now() } : i) });
+  if (a === 'qtd') { st.qed = st.qed === id ? null : id; st.qja = false; render(); }
+  if (a === 'qfim') { st.qed = null; render(); }
+  if (item && (a === 'qmais' || a === 'qmenos')) mudaQtd({ qtd: lerQtd(String((item.qtd || 0) + (a === 'qmais' ? 1 : -1) * passoQtd(item.un)).replace('.', ',')), un: item.un || 'un' });
+  if (a === 'qun') mudaQtd({ un: b.dataset.u });
+  if (a === 'marcar' && st.qed === id) st.qed = null;
   if (a === 'marcar') salvarCasa({ ...CASA, itens: CASA.itens.map((i) => i.id === id ? { ...i, ok: !i.ok, ts: Date.now() } : i) });
   if (a === 'apagar') {
     casaPrev = CASA.itens.find((i) => i.id === id); if (!casaPrev) return;
@@ -1068,6 +1110,14 @@ document.addEventListener('click', (e) => {
     document.body.appendChild(d); setTimeout(() => d.remove(), 6000);
   }
 });
+// digitando a quantidade: salva a cada tecla sem redesenhar, para o teclado não fechar
+document.addEventListener('input', (e) => {
+  if (e.target.id !== 'mqtd') return;
+  const id = e.target.dataset.id, i = CASA.itens.find((x) => x.id === id); if (!i) return;
+  const n = { ...i, qtd: lerQtd(e.target.value), un: i.un || 'un', ts: Date.now() }; salvarCasa({ ...CASA, itens: CASA.itens.map((x) => x.id === id ? n : x) }, true);
+  const c = [...document.querySelectorAll('.qt')].find((x) => x.dataset.id === id); if (c) { c.classList.toggle('on', n.qtd > 0); c.setAttribute('aria-label', qtdNome(n)); c.firstElementChild.textContent = qtdTxt(n) || 'Qtd'; }
+});
+document.addEventListener('keydown', (e) => { if (e.target.id === 'mqtd' && e.key === 'Enter') { st.qed = null; render(); } });
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'mlim') return;
   const v = numBR(e.target.value), id = e.target.dataset.id; if (!(v > 0)) { toast('Digite um valor maior que zero'); return; }
@@ -1435,7 +1485,7 @@ function render() {
   $('sub').textContent = `Atualizado ${dm(D.atualizado.slice(0, 10))} às ${D.atualizado.slice(11, 16)}`;
   $('corpo').innerHTML = st.view === 'empresa' ? telaEmpresa(D) : st.view === 'cobranca' ? telaCobranca(D) : (TELAS[st.tab] || telaInicio)(D);
 }
-const irPara = (t) => { if (t === 'milhas') { t = 'cartoes'; st.cart = 'milhas'; } st.tab = t; st.open = null; if (t === 'mercado' || t === 'metas') casaSincronizar(); if (t === 'mercado') notasSincronizar(); if (t === 'avisos') avConferir(true); try { localStorage.setItem('fin.tab', t === 'avisos' ? 'inicio' : t); } catch (e) {} render(); window.scrollTo(0, 0); };
+const irPara = (t) => { if (t === 'milhas') { t = 'cartoes'; st.cart = 'milhas'; } st.tab = t; st.open = null; st.qed = null; if (t === 'mercado' || t === 'metas') casaSincronizar(); if (t === 'mercado') notasSincronizar(); if (t === 'avisos') avConferir(true); try { localStorage.setItem('fin.tab', t === 'avisos' ? 'inicio' : t); } catch (e) {} render(); window.scrollTo(0, 0); };
 $('tabbar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) irPara(b.dataset.t); });
 $('views').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st.view = b.dataset.v; if (st.view === 'cobranca') { cs.tela = 'lista'; cobSincronizar(); } try { localStorage.setItem('fin.view', st.view); } catch (x) {} render(); window.scrollTo(0, 0); });
 document.addEventListener('click', (e) => {
